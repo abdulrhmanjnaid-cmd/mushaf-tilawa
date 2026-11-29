@@ -1,8 +1,17 @@
-import type { JuzMeta, MushafPageData, PageAyah, SurahMeta, WordToken } from "./types";
+import type {
+  JuzMeta,
+  MushafLine,
+  MushafLineItem,
+  MushafPageData,
+  PageAyah,
+  SurahMeta,
+  WordToken,
+} from "./types";
 
 const DB_NAME = "mushaf-tilawa-db";
-const DB_VERSION = 1;
-const STORE_NAME = "quran";
+const DB_VERSION = 2;
+const STORE_QURAN = "quran";
+const STORE_LINES = "mushaf_lines";
 const QURAN_KEY = "uthmani-v1";
 const ALQURAN_CLOUD_URL = "https://api.alquran.cloud/v1/quran/quran-uthmani";
 
@@ -27,15 +36,33 @@ interface RawQuranResponse {
   };
 }
 
+interface QComWord {
+  position: number;
+  text_uthmani?: string;
+  line_number?: number;
+  char_type_name: string;
+}
+
+interface QComVerse {
+  verse_key: string; // e.g. "2:255"
+  words: QComWord[];
+}
+
+interface QComPageResponse {
+  verses?: QComVerse[];
+}
+
 export interface QuranRepository {
   pages: Map<number, MushafPageData>;
   surahs: SurahMeta[];
   juzs: JuzMeta[];
+  ayahToPage: Map<string, number>; // `${surah}:${ayah}` -> pageNumber
+  surahNames: Map<number, string>;
   fromCache: boolean;
+  getPageForAyah: (surah: number, ayah: number) => number | undefined;
 }
 
 const ARABIC_LETTER_RE = /[\u0621-\u064A\u0671]/;
-// Tanzil Uthmani prefixes Basmala to ayah 1 of surahs other than 1 and 9
 const BASMALA_PREFIX_RE = /^بِسْمِ\s+ٱللَّهِ\s+ٱلرَّحْمَٰنِ\s+ٱلرَّحِيمِ\s*/u;
 
 function openDb(): Promise<IDBDatabase> {
@@ -43,8 +70,11 @@ function openDb(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME);
+      if (!db.objectStoreNames.contains(STORE_QURAN)) {
+        db.createObjectStore(STORE_QURAN);
+      }
+      if (!db.objectStoreNames.contains(STORE_LINES)) {
+        db.createObjectStore(STORE_LINES);
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -52,14 +82,14 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-async function readCachedSurahs(): Promise<RawSurah[] | null> {
+async function idbGet<T>(storeName: string, key: IDBValidKey): Promise<T | null> {
   try {
     const db = await openDb();
     return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(QURAN_KEY);
-      req.onsuccess = () => resolve((req.result as RawSurah[] | undefined) ?? null);
+      const tx = db.transaction(storeName, "readonly");
+      const store = tx.objectStore(storeName);
+      const req = store.get(key);
+      req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
       req.onerror = () => reject(req.error);
     });
   } catch {
@@ -67,30 +97,28 @@ async function readCachedSurahs(): Promise<RawSurah[] | null> {
   }
 }
 
-async function saveCachedSurahs(surahs: RawSurah[]): Promise<void> {
+async function idbPut<T>(storeName: string, key: IDBValidKey, value: T): Promise<void> {
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.put(surahs, QURAN_KEY);
+      const tx = db.transaction(storeName, "readwrite");
+      const store = tx.objectStore(storeName);
+      const req = store.put(value, key);
       req.onsuccess = () => resolve();
       req.onerror = () => reject(req.error);
     });
   } catch {
-    // Non-fatal if storage quota is blocked
+    // Non-fatal
   }
 }
 
 export async function isQuranCached(): Promise<boolean> {
-  const cached = await readCachedSurahs();
+  const cached = await idbGet<RawSurah[]>(STORE_QURAN, QURAN_KEY);
   return Array.isArray(cached) && cached.length === 114;
 }
 
 function tokenizeAyah(surah: number, ayah: number, rawText: string): WordToken[] {
-  let cleanText = rawText.trim();
-  // Remove leading rub-el-hizb symbol if detached
-  cleanText = cleanText.replace(/^۞\s*/u, "");
+  let cleanText = rawText.trim().replace(/^۞\s*/u, "");
 
   if (surah !== 1 && surah !== 9 && ayah === 1) {
     cleanText = cleanText.replace(BASMALA_PREFIX_RE, "").trim();
@@ -100,7 +128,6 @@ function tokenizeAyah(surah: number, ayah: number, rawText: string): WordToken[]
   const tokens: WordToken[] = [];
 
   for (const part of rawParts) {
-    // Standalone waqf/sajda/hizb marks should not increment Tilawa's word index
     if (!ARABIC_LETTER_RE.test(part)) {
       if (tokens.length > 0) {
         const prev = tokens[tokens.length - 1];
@@ -125,9 +152,12 @@ function tokenizeAyah(surah: number, ayah: number, rawText: string): WordToken[]
 function buildRepository(rawSurahs: RawSurah[], fromCache: boolean): QuranRepository {
   const pageAyahsMap = new Map<number, PageAyah[]>();
   const surahs: SurahMeta[] = [];
+  const surahNames = new Map<number, string>();
   const juzMap = new Map<number, JuzMeta>();
+  const ayahToPage = new Map<string, number>();
 
   for (const s of rawSurahs) {
+    surahNames.set(s.number, s.name);
     const firstAyah = s.ayahs[0];
     surahs.push({
       number: s.number,
@@ -137,6 +167,8 @@ function buildRepository(rawSurahs: RawSurah[], fromCache: boolean): QuranReposi
     });
 
     for (const a of s.ayahs) {
+      ayahToPage.set(`${s.number}:${a.numberInSurah}`, a.page);
+
       if (!juzMap.has(a.juz)) {
         juzMap.set(a.juz, {
           number: a.juz,
@@ -158,11 +190,8 @@ function buildRepository(rawSurahs: RawSurah[], fromCache: boolean): QuranReposi
       };
 
       const list = pageAyahsMap.get(a.page);
-      if (list) {
-        list.push(pageAyah);
-      } else {
-        pageAyahsMap.set(a.page, [pageAyah]);
-      }
+      if (list) list.push(pageAyah);
+      else pageAyahsMap.set(a.page, [pageAyah]);
     }
   }
 
@@ -173,12 +202,8 @@ function buildRepository(rawSurahs: RawSurah[], fromCache: boolean): QuranReposi
     const allWords: WordToken[] = [];
 
     for (const ay of ayahs) {
-      if (!seenSurahs.has(ay.surah)) {
-        seenSurahs.set(ay.surah, ay.surahName);
-      }
-      for (const w of ay.words) {
-        allWords.push(w);
-      }
+      if (!seenSurahs.has(ay.surah)) seenSurahs.set(ay.surah, ay.surahName);
+      for (const w of ay.words) allWords.push(w);
     }
 
     pages.set(p, {
@@ -191,13 +216,21 @@ function buildRepository(rawSurahs: RawSurah[], fromCache: boolean): QuranReposi
   }
 
   const juzs = Array.from(juzMap.values()).sort((a, b) => a.number - b.number);
-  return { pages, surahs, juzs, fromCache };
+  return {
+    pages,
+    surahs,
+    juzs,
+    ayahToPage,
+    surahNames,
+    fromCache,
+    getPageForAyah: (surah: number, ayah: number) => ayahToPage.get(`${surah}:${ayah}`),
+  };
 }
 
 export async function loadQuranRepository(
   onProgress?: (label: string, fraction: number) => void
 ): Promise<QuranRepository> {
-  const cached = await readCachedSurahs();
+  const cached = await idbGet<RawSurah[]>(STORE_QURAN, QURAN_KEY);
   if (cached && cached.length === 114) {
     onProgress?.("تم تحميل المصحف من الذاكرة المحلية", 1);
     return buildRepository(cached, true);
@@ -215,9 +248,105 @@ export async function loadQuranRepository(
     throw new Error("بيانات المصحف غير مكتملة. حاول إعادة تحميل الصفحة.");
   }
 
-  await saveCachedSurahs(json.data.surahs);
+  await idbPut(STORE_QURAN, QURAN_KEY, json.data.surahs);
   onProgress?.("تم حفظ المصحف للعمل دون إنترنت", 1);
   return buildRepository(json.data.surahs, false);
+}
+
+/**
+ * Fetches & caches the authentic 15-line Madinah Mushaf line breaks for a page
+ * from Quran.com API v4, while preserving exact word keys for @tilawa/core.
+ */
+export async function loadAuthenticPageLines(
+  pageNumber: number,
+  surahNames: Map<number, string>
+): Promise<MushafLine[] | null> {
+  const cached = await idbGet<MushafLine[]>(STORE_LINES, pageNumber);
+  if (cached && cached.length > 0) {
+    return cached;
+  }
+
+  try {
+    const url = `https://api.quran.com/api/v4/verses/by_page/${pageNumber}?words=true&word_fields=text_uthmani,line_number&per_page=50`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const data = (await res.json()) as QComPageResponse;
+    if (!Array.isArray(data.verses) || data.verses.length === 0) return null;
+
+    const lineMap = new Map<number, MushafLine>();
+    const headerAttachedForSurah = new Set<number>();
+
+    const getOrCreateLine = (lineNum: number): MushafLine => {
+      let line = lineMap.get(lineNum);
+      if (!line) {
+        line = { lineNumber: lineNum, items: [] };
+        lineMap.set(lineNum, line);
+      }
+      return line;
+    };
+
+    for (const v of data.verses) {
+      const [sStr, aStr] = v.verse_key.split(":");
+      const surah = Number(sStr);
+      const ayah = Number(aStr);
+      if (!surah || !ayah || !Array.isArray(v.words)) continue;
+
+      let wordCounter = 0;
+      for (const w of v.words) {
+        const lineNum = typeof w.line_number === "number" && w.line_number > 0 ? w.line_number : 1;
+        const line = getOrCreateLine(lineNum);
+
+        if (ayah === 1 && !headerAttachedForSurah.has(surah)) {
+          headerAttachedForSurah.add(surah);
+          line.surahHeaderBefore = {
+            surah,
+            name: surahNames.get(surah) ?? `سورة ${surah}`,
+            showBasmala: surah !== 1 && surah !== 9,
+          };
+        }
+
+        if (w.char_type_name === "end") {
+          const item: MushafLineItem = {
+            kind: "ayah-end",
+            ayahNumber: ayah,
+            surah,
+          };
+          line.items.push(item);
+        } else {
+          const text = (w.text_uthmani ?? "").trim();
+          if (!text) continue;
+          if (!ARABIC_LETTER_RE.test(text)) {
+            const last = line.items[line.items.length - 1];
+            if (last?.kind === "word" && last.token) {
+              last.token.trailingMark = last.token.trailingMark
+                ? `${last.token.trailingMark} ${text}`
+                : text;
+            }
+            continue;
+          }
+
+          wordCounter += 1;
+          const token: WordToken = {
+            key: `${surah}:${ayah}:${wordCounter}`,
+            surah,
+            ayah,
+            wordIndex: wordCounter,
+            text,
+          };
+          line.items.push({ kind: "word", token });
+        }
+      }
+    }
+
+    const lines = Array.from(lineMap.values()).sort((a, b) => a.lineNumber - b.lineNumber);
+    if (lines.length > 0) {
+      await idbPut(STORE_LINES, pageNumber, lines);
+      return lines;
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 export function toArabicDigits(num: number): string {

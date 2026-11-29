@@ -1,20 +1,29 @@
 import "./styles.css";
 import {
   isQuranCached,
+  loadAuthenticPageLines,
   loadQuranRepository,
   toArabicDigits,
   type QuranRepository,
 } from "./quranData";
 import { TilawaController, translateErrorClass } from "./tilawaEngine";
-import type { AppSettings, HideMode, MistakeItem, MushafPageData, ThemeMode } from "./types";
+import type {
+  AppSettings,
+  HideMode,
+  MistakeItem,
+  MushafLine,
+  MushafPageData,
+  ThemeMode,
+} from "./types";
 
-const SETTINGS_KEY = "mushaf-tilawa-settings-v1";
+const SETTINGS_KEY = "mushaf-tilawa-settings-v2";
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: "paper",
   hideMode: "all",
-  fontSize: 26,
+  fontSize: 24,
   showMistakes: true,
+  lockToCurrentPage: false,
   lastPage: 1,
   reviewedPages: [],
 };
@@ -28,8 +37,11 @@ function loadSettings(): AppSettings {
       theme: parsed.theme === "dark" || parsed.theme === "light" ? parsed.theme : "paper",
       hideMode:
         parsed.hideMode === "first-word" || parsed.hideMode === "none" ? parsed.hideMode : "all",
-      fontSize: typeof parsed.fontSize === "number" ? Math.min(38, Math.max(19, parsed.fontSize)) : 26,
+      fontSize:
+        typeof parsed.fontSize === "number" ? Math.min(36, Math.max(17, parsed.fontSize)) : 24,
       showMistakes: typeof parsed.showMistakes === "boolean" ? parsed.showMistakes : true,
+      lockToCurrentPage:
+        typeof parsed.lockToCurrentPage === "boolean" ? parsed.lockToCurrentPage : false,
       lastPage:
         typeof parsed.lastPage === "number" && parsed.lastPage >= 1 && parsed.lastPage <= 604
           ? parsed.lastPage
@@ -49,7 +61,6 @@ function saveSettings(settings: AppSettings): void {
   }
 }
 
-// DOM References
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 const elMetaSurah = $<HTMLSpanElement>("meta-surah");
@@ -65,6 +76,8 @@ const elDownloadFill = $<HTMLDivElement>("download-fill");
 const elToast = $<HTMLDivElement>("toast");
 const elMushafStage = $<HTMLElement>("mushaf-stage");
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
+const elPageTopSurah = $<HTMLSpanElement>("page-top-surah");
+const elPageTopJuz = $<HTMLSpanElement>("page-top-juz");
 const elFooterPageNum = $<HTMLSpanElement>("footer-page-num");
 const elBtnPrevPage = $<HTMLButtonElement>("btn-prev-page");
 const elBtnNextPage = $<HTMLButtonElement>("btn-next-page");
@@ -86,6 +99,7 @@ const elModalSettings = $<HTMLDivElement>("modal-settings");
 const elFontSizeRange = $<HTMLInputElement>("font-size-range");
 const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
+const elToggleLockPage = $<HTMLInputElement>("toggle-lock-page");
 const elOfflineStatusBox = $<HTMLDivElement>("offline-status-box");
 const elBtnPreloadModel = $<HTMLButtonElement>("btn-preload-model");
 
@@ -101,6 +115,7 @@ let mistakesByWordKey = new Map<string, MistakeItem>();
 let currentIndexTab: "surahs" | "juzs" | "reviewed" = "surahs";
 let toastTimer: number | null = null;
 let wakeLock: WakeLockSentinel | null = null;
+let renderVersion = 0;
 
 function showToast(msg: string, isError = false): void {
   elToast.textContent = msg;
@@ -109,7 +124,7 @@ function showToast(msg: string, isError = false): void {
   if (toastTimer !== null) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
     elToast.classList.add("hidden");
-  }, 3600);
+  }, 3400);
 }
 
 function setDownloadProgress(visible: boolean, label = "", fraction = 0): void {
@@ -166,6 +181,15 @@ function applyHideMode(mode: HideMode, resetCurrentPage = true): void {
   }
 }
 
+function getOrderedWordKeysOnPage(): string[] {
+  const els = elMushafContent.querySelectorAll<HTMLSpanElement>(".word-token");
+  const keys: string[] = [];
+  els.forEach((el) => {
+    if (el.dataset.key) keys.push(el.dataset.key);
+  });
+  return keys;
+}
+
 function resetPageRevealState(): void {
   revealedKeys = new Set<string>();
   activeWordKey = null;
@@ -189,8 +213,12 @@ function resetPageRevealState(): void {
 
 function updateProgressAndBadges(): void {
   if (!currentPage) return;
-  const total = currentPage.allWords.length;
-  const revealed = revealedKeys.size;
+  const wordEls = elMushafContent.querySelectorAll<HTMLSpanElement>(".word-token");
+  const total = wordEls.length || currentPage.allWords.length;
+  let revealed = 0;
+  wordEls.forEach((el) => {
+    if (el.dataset.key && revealedKeys.has(el.dataset.key)) revealed++;
+  });
   elProgressCounter.textContent = `${toArabicDigits(revealed)} / ${toArabicDigits(total)} كلمة`;
 
   const mistakeCount = mistakesById.size;
@@ -228,27 +256,84 @@ function renderWordStates(): void {
   updateProgressAndBadges();
 }
 
-function renderPage(pageNum: number): void {
-  if (!repo) return;
-  const safePage = Math.max(1, Math.min(604, pageNum));
-  const data = repo.pages.get(safePage);
-  if (!data) return;
+function createWordElement(
+  key: string,
+  surah: number,
+  ayah: number,
+  text: string,
+  trailingMark?: string
+): HTMLSpanElement {
+  const span = document.createElement("span");
+  span.className = "word-token";
+  span.dataset.key = key;
+  span.dataset.surah = String(surah);
+  span.dataset.ayah = String(ayah);
+  span.textContent = trailingMark ? `${text} ${trailingMark}` : text;
 
-  currentPage = data;
-  settings.lastPage = safePage;
-  saveSettings(settings);
+  span.addEventListener("click", () => {
+    if (!revealedKeys.has(key)) {
+      revealedKeys.add(key);
+      activeWordKey = key;
+      renderWordStates();
+    }
+  });
+  return span;
+}
 
-  resetPageRevealState();
+function renderLinesDom(lines: MushafLine[], pageNumber: number): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  const wrapper = document.createElement("div");
+  wrapper.className =
+    pageNumber <= 2 ? "mushaf-lines-grid mushaf-opening-page" : "mushaf-lines-grid";
 
-  // Header metadata
-  const surahNames = data.surahs.map((s) => s.name).join(" · ");
-  elMetaSurah.textContent = surahNames || "المصحف الشريف";
-  elMetaSub.textContent = `صفحة ${toArabicDigits(safePage)} · الجزء ${toArabicDigits(data.juz)}`;
-  elFooterPageNum.textContent = toArabicDigits(safePage);
-  elBtnPrevPage.disabled = safePage <= 1;
-  elBtnNextPage.disabled = safePage >= 604;
+  for (const line of lines) {
+    if (line.surahHeaderBefore) {
+      const header = document.createElement("div");
+      header.className = "surah-banner";
+      header.textContent = line.surahHeaderBefore.name;
+      wrapper.appendChild(header);
 
-  // Build Mushaf page DOM
+      if (line.surahHeaderBefore.showBasmala) {
+        const basmala = document.createElement("div");
+        basmala.className = "basmala-line";
+        basmala.textContent = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+        wrapper.appendChild(basmala);
+      }
+    }
+
+    const row = document.createElement("div");
+    row.className = "mushaf-line";
+    if (pageNumber <= 2 || line.items.length <= 3) {
+      row.classList.add("mushaf-line-centered");
+    }
+
+    for (const item of line.items) {
+      if (item.kind === "word" && item.token) {
+        row.appendChild(
+          createWordElement(
+            item.token.key,
+            item.token.surah,
+            item.token.ayah,
+            item.token.text,
+            item.token.trailingMark
+          )
+        );
+      } else if (item.kind === "ayah-end" && item.ayahNumber) {
+        const ayahEnd = document.createElement("span");
+        ayahEnd.className = "ayah-number";
+        ayahEnd.textContent = `﴿${toArabicDigits(item.ayahNumber)}﴾`;
+        row.appendChild(ayahEnd);
+      }
+    }
+
+    wrapper.appendChild(row);
+  }
+
+  frag.appendChild(wrapper);
+  return frag;
+}
+
+function renderFallbackFlowDom(data: MushafPageData): DocumentFragment {
   const frag = document.createDocumentFragment();
   let currentParagraph: HTMLDivElement | null = null;
 
@@ -278,23 +363,9 @@ function renderPage(pageNum: number): void {
     }
 
     for (const w of ay.words) {
-      const span = document.createElement("span");
-      span.className = "word-token";
-      span.dataset.key = w.key;
-      span.dataset.surah = String(w.surah);
-      span.dataset.ayah = String(w.ayah);
-      span.textContent = w.trailingMark ? `${w.text} ${w.trailingMark}` : w.text;
-
-      // Tap any hidden word to reveal it manually
-      span.addEventListener("click", () => {
-        if (!revealedKeys.has(w.key)) {
-          revealedKeys.add(w.key);
-          activeWordKey = w.key;
-          renderWordStates();
-        }
-      });
-
-      currentParagraph.appendChild(span);
+      currentParagraph.appendChild(
+        createWordElement(w.key, w.surah, w.ayah, w.text, w.trailingMark)
+      );
       currentParagraph.appendChild(document.createTextNode(" "));
     }
 
@@ -305,56 +376,125 @@ function renderPage(pageNum: number): void {
     currentParagraph.appendChild(document.createTextNode(" "));
   }
 
-  elMushafContent.innerHTML = "";
-  elMushafContent.appendChild(frag);
-  elMushafStage.scrollTop = 0;
+  return frag;
+}
 
+function renderPage(pageNum: number, preserveRevealState = false): void {
+  if (!repo) return;
+  const safePage = Math.max(1, Math.min(604, pageNum));
+  const data = repo.pages.get(safePage);
+  if (!data) return;
+
+  const myVersion = ++renderVersion;
+  currentPage = data;
+  settings.lastPage = safePage;
+  saveSettings(settings);
+
+  if (!preserveRevealState) {
+    resetPageRevealState();
+  }
+
+  const surahNames = data.surahs.map((s) => s.name).join(" · ");
+  elMetaSurah.textContent = surahNames || "المصحف الشريف";
+  elMetaSub.textContent = `صفحة ${toArabicDigits(safePage)} · الجزء ${toArabicDigits(data.juz)}`;
+  elPageTopSurah.textContent = data.surahs[0]?.name ?? "";
+  elPageTopJuz.textContent = `الجزء ${toArabicDigits(data.juz)}`;
+  elFooterPageNum.textContent = toArabicDigits(safePage);
+  elBtnPrevPage.disabled = safePage <= 1;
+  elBtnNextPage.disabled = safePage >= 604;
+
+  elMushafContent.innerHTML = "";
+  if (data.lines && data.lines.length > 0) {
+    elMushafContent.appendChild(renderLinesDom(data.lines, safePage));
+  } else {
+    elMushafContent.appendChild(renderFallbackFlowDom(data));
+  }
+  elMushafStage.scrollTop = 0;
   renderWordStates();
+
+  // Load & cache authentic 15-line Madinah Mushaf layout asynchronously if not yet cached
+  if (!data.lines) {
+    void loadAuthenticPageLines(safePage, repo.surahNames).then((lines) => {
+      if (!lines || myVersion !== renderVersion || currentPage?.pageNumber !== safePage) return;
+      data.lines = lines;
+      elMushafContent.innerHTML = "";
+      elMushafContent.appendChild(renderLinesDom(lines, safePage));
+      renderWordStates();
+    });
+  }
+
+  // Prefetch next page's 15-line layout quietly so page turns are instant
+  if (safePage < 604 && repo) {
+    const nextData = repo.pages.get(safePage + 1);
+    if (nextData && !nextData.lines) {
+      void loadAuthenticPageLines(safePage + 1, repo.surahNames).then((lines) => {
+        if (lines) nextData.lines = lines;
+      });
+    }
+  }
 }
 
 function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
-  if (!currentPage) return;
-  const targetKey = `${surah}:${ayah}:${wordIndex}`;
-  const targetIdx = currentPage.allWords.findIndex((w) => w.key === targetKey);
-  if (targetIdx === -1) return;
+  if (!repo || !currentPage) return;
 
-  for (let i = 0; i <= targetIdx; i++) {
-    revealedKeys.add(currentPage.allWords[i].key);
+  // Auto-jump to the exact Mushaf page if the reciter starts from another page
+  // or continues smoothly past the end of the current page!
+  const wordPage = repo.getPageForAyah(surah, ayah);
+  if (wordPage && wordPage !== currentPage.pageNumber) {
+    renderPage(wordPage, false);
+    showToast(`انتقل تلقائياً إلى صفحة ${toArabicDigits(wordPage)}`);
   }
-  activeWordKey = targetKey;
-  renderWordStates();
 
-  const activeEl = elMushafContent.querySelector<HTMLElement>(`.word-token[data-key="${targetKey}"]`);
-  activeEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const targetKey = `${surah}:${ayah}:${wordIndex}`;
+  const orderedKeys = getOrderedWordKeysOnPage();
+  const targetIdx = orderedKeys.indexOf(targetKey);
+
+  if (targetIdx !== -1) {
+    for (let i = 0; i <= targetIdx; i++) {
+      revealedKeys.add(orderedKeys[i]);
+    }
+    activeWordKey = targetKey;
+    renderWordStates();
+
+    const activeEl = elMushafContent.querySelector<HTMLElement>(
+      `.word-token[data-key="${targetKey}"]`
+    );
+    activeEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
 }
 
 function revealNextWord(): void {
   if (!currentPage) return;
-  const nextHidden = currentPage.allWords.find((w) => !revealedKeys.has(w.key));
+  const orderedKeys = getOrderedWordKeysOnPage();
+  const nextHidden = orderedKeys.find((k) => !revealedKeys.has(k));
   if (!nextHidden) {
     showToast("تم إظهار جميع كلمات هذه الصفحة");
     return;
   }
-  revealedKeys.add(nextHidden.key);
-  activeWordKey = nextHidden.key;
+  revealedKeys.add(nextHidden);
+  activeWordKey = nextHidden;
   renderWordStates();
 
-  const el = elMushafContent.querySelector<HTMLElement>(`.word-token[data-key="${nextHidden.key}"]`);
+  const el = elMushafContent.querySelector<HTMLElement>(`.word-token[data-key="${nextHidden}"]`);
   el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function revealCurrentAyah(): void {
   if (!currentPage) return;
-  const nextHidden = currentPage.allWords.find((w) => !revealedKeys.has(w.key));
-  if (!nextHidden) {
+  const wordEls = Array.from(elMushafContent.querySelectorAll<HTMLSpanElement>(".word-token"));
+  const nextHiddenEl = wordEls.find((el) => el.dataset.key && !revealedKeys.has(el.dataset.key));
+  if (!nextHiddenEl) {
     showToast("جميع آيات الصفحة ظاهرة بالفعل");
     return;
   }
-  let lastKey = nextHidden.key;
-  for (const w of currentPage.allWords) {
-    if (w.surah === nextHidden.surah && w.ayah === nextHidden.ayah) {
-      revealedKeys.add(w.key);
-      lastKey = w.key;
+  const targetSurah = nextHiddenEl.dataset.surah;
+  const targetAyah = nextHiddenEl.dataset.ayah;
+  let lastKey = nextHiddenEl.dataset.key ?? null;
+
+  for (const el of wordEls) {
+    if (el.dataset.surah === targetSurah && el.dataset.ayah === targetAyah && el.dataset.key) {
+      revealedKeys.add(el.dataset.key);
+      lastKey = el.dataset.key;
     }
   }
   activeWordKey = lastKey;
@@ -389,20 +529,15 @@ async function stopListening(): Promise<void> {
   setStatus("توقّف الاستماع", "");
 }
 
-async function toggleListening(): Promise<void> {
+async function startListeningSession(): Promise<void> {
   if (!currentPage) return;
-
-  if (tilawa.isListening) {
-    await stopListening();
-    return;
-  }
 
   elBtnMic.classList.add("recording");
   elBtnMic.setAttribute("aria-label", "إيقاف التلاوة");
   setStatus("جاري تجهيز الميكروفون والمحرّك...", "listening");
-  await requestWakeLock();
 
-  await tilawa.startForPage(currentPage, {
+  // Start Tilawa first so prepareMicrophone() runs synchronously inside the tap gesture
+  await tilawa.start(currentPage, settings.lockToCurrentPage, {
     onProgress: (p) => {
       const stageNames: Record<string, string> = {
         model: p.fromCache ? "تحميل النموذج من الذاكرة..." : "تحميل نموذج التلاوة (مرة واحدة)...",
@@ -419,7 +554,7 @@ async function toggleListening(): Promise<void> {
       if (state === "locked") {
         setStatus("يتتبع تلاوتك الآن...", "locked");
       } else if (state === "acquiring") {
-        setStatus("ابدأ التلاوة...", "listening");
+        setStatus("ابدأ التلاوة من أي آية...", "listening");
       } else if (state === "ambiguous") {
         setStatus("جاري التأكد من الموضع...", "warn");
       } else if (state === "lost") {
@@ -433,7 +568,6 @@ async function toggleListening(): Promise<void> {
       mistakesById.set(mistake.id, mistake);
       mistakesByWordKey.set(mistake.wordKey, mistake);
       if (settings.showMistakes) {
-        // Reveal the word so the reciter can see it with their own eyes immediately
         revealedKeys.add(mistake.wordKey);
         renderWordStates();
         showToast(`${translateErrorClass(mistake.errorClass)} في الآية ${toArabicDigits(mistake.ayah)}`);
@@ -448,7 +582,6 @@ async function toggleListening(): Promise<void> {
       }
     },
     onMicLevel: (db) => {
-      // Map dBFS (-60..0) to subtle visual pulse (1.0..1.35)
       const norm = Math.max(0, Math.min(1, (db + 55) / 45));
       elMicRing.style.transform = `scale(${(1 + norm * 0.35).toFixed(2)})`;
     },
@@ -463,16 +596,34 @@ async function toggleListening(): Promise<void> {
 
   setDownloadProgress(false);
   if (tilawa.isListening) {
-    setStatus("ابدأ التلاوة الآن...", "listening");
+    void requestWakeLock();
+    setStatus(
+      settings.lockToCurrentPage ? "ابدأ التلاوة (مقفل على الصفحة)..." : "ابدأ التلاوة من أي آية...",
+      "listening"
+    );
     void refreshOfflineStatus();
   }
 }
 
-async function navigateToPage(pageNum: number): Promise<void> {
+async function toggleListening(): Promise<void> {
   if (tilawa.isListening) {
     await stopListening();
+  } else {
+    await startListeningSession();
   }
-  renderPage(pageNum);
+}
+
+async function navigateToPage(pageNum: number): Promise<void> {
+  const wasListening = tilawa.isListening;
+  const wasLockedMode = tilawa.mode === "memorization";
+
+  renderPage(pageNum, false);
+
+  // Keep the microphone running smoothly when navigating pages!
+  // Only re-bind the session automatically if the user explicitly enabled single-page lock mode.
+  if (wasListening && wasLockedMode) {
+    await startListeningSession();
+  }
 }
 
 function renderIndexList(): void {
@@ -581,9 +732,7 @@ function setupSwipeNavigation(): void {
       if (!currentPage || e.changedTouches.length !== 1) return;
       const dx = e.changedTouches[0].clientX - startX;
       const dy = e.changedTouches[0].clientY - startY;
-      // Only trigger horizontal swipe if clearly intentional
       if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.8) {
-        // In RTL Mushaf: swipe right -> next page; swipe left -> previous page
         if (dx > 0 && currentPage.pageNumber < 604) {
           void navigateToPage(currentPage.pageNumber + 1);
         } else if (dx < 0 && currentPage.pageNumber > 1) {
@@ -599,7 +748,7 @@ function registerServiceWorker(): void {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./sw.js").catch(() => {
-        // Non-fatal in dev or unsupported browsers
+        // non-fatal
       });
     });
   }
@@ -652,7 +801,6 @@ function bindEvents(): void {
     updateProgressAndBadges();
   });
 
-  // Index modal
   const openIndex = () => {
     elModalIndex.classList.remove("hidden");
     renderIndexList();
@@ -686,7 +834,6 @@ function bindEvents(): void {
     });
   });
 
-  // Settings modal
   $<HTMLButtonElement>("btn-settings").addEventListener("click", () => {
     elModalSettings.classList.remove("hidden");
     void refreshOfflineStatus();
@@ -721,6 +868,17 @@ function bindEvents(): void {
     settings.showMistakes = elToggleMistakes.checked;
     saveSettings(settings);
     renderWordStates();
+  });
+
+  elToggleLockPage.checked = settings.lockToCurrentPage;
+  elToggleLockPage.addEventListener("change", () => {
+    settings.lockToCurrentPage = elToggleLockPage.checked;
+    saveSettings(settings);
+    showToast(
+      settings.lockToCurrentPage
+        ? "سيُقفل التتبع على الصفحة الحالية عند بدء التلاوة"
+        : "تم تفعيل التتبع التلقائي الحر عبر كامل المصحف"
+    );
   });
 
   elBtnPreloadModel.addEventListener("click", async () => {

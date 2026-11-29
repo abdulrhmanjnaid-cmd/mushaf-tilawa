@@ -71,9 +71,14 @@ export class TilawaController {
   private mic: Microphone | null = null;
   private unsubscribe: (() => void) | null = null;
   private active = false;
+  private currentMode: "free" | "memorization" = "free";
 
   get isListening(): boolean {
     return this.active;
+  }
+
+  get mode(): "free" | "memorization" {
+    return this.currentMode;
   }
 
   get isModelReady(): boolean {
@@ -90,7 +95,7 @@ export class TilawaController {
     if (this.tilawa) return this.tilawa;
     if (this.loadingPromise) return this.loadingPromise;
 
-    // Force WASM backend to avoid WebGPU JSEP kernel crashes (e.g. Expand_6) on desktop/mobile GPUs
+    // Force WASM backend to avoid WebGPU JSEP kernel crashes across desktop/mobile GPUs
     this.loadingPromise = createTilawa({
       tier: "auto",
       providers: ["wasm"],
@@ -107,12 +112,21 @@ export class TilawaController {
     return this.loadingPromise;
   }
 
-  async startForPage(page: MushafPageData, callbacks: RecitationCallbacks): Promise<void> {
+  /**
+   * Starts recitation tracking.
+   * By default (lockToPage = false), uses startFreeRecitation() so the reader can
+   * start from ANY ayah in the Quran and seamlessly continue across pages without stopping.
+   */
+  async start(
+    page: MushafPageData,
+    lockToPage: boolean,
+    callbacks: RecitationCallbacks
+  ): Promise<void> {
     if (this.active) {
       await this.stop();
     }
 
-    // Must be called synchronously inside user tap handler (required for iOS, harmless on Android)
+    // Call synchronously inside tap handler for iOS Safari compatibility
     let prepared: ReturnType<typeof prepareMicrophone> | undefined;
     try {
       prepared = prepareMicrophone();
@@ -124,10 +138,8 @@ export class TilawaController {
     try {
       const tilawa = await this.ensureLoaded(callbacks.onProgress);
 
-      // Use declared memorization passage when the page contains a single surah;
-      // fall back to free recitation for multi-surah pages (e.g., Juz Amma).
       let session: TilawaSession;
-      if (page.surahs.length === 1 && page.ayahs.length > 0) {
+      if (lockToPage && page.surahs.length === 1 && page.ayahs.length > 0) {
         const surah = page.surahs[0].number;
         const fromAyah = page.ayahs[0].ayah;
         const toAyah = page.ayahs[page.ayahs.length - 1].ayah;
@@ -135,10 +147,12 @@ export class TilawaController {
           { surah, fromAyah, toAyah },
           { confirm: { after: "next-word" } }
         );
+        this.currentMode = "memorization";
       } else {
         session = tilawa.startFreeRecitation({
           confirm: { after: "next-word" },
         });
+        this.currentMode = "free";
       }
 
       this.session = session;
@@ -203,7 +217,7 @@ export class TilawaController {
     try {
       if (mic) await mic.stop();
     } catch {
-      // ignore stop errors
+      // ignore
     }
     try {
       unsub?.();

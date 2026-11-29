@@ -21,12 +21,26 @@ export interface PageAyah {
   words: WordToken[];
 }
 
+export interface MushafLineItem {
+  kind: "word" | "ayah-end";
+  token?: WordToken;
+  ayahNumber?: number;
+  surah?: number;
+}
+
+export interface MushafLine {
+  lineNumber: number; // 1..15 in Madinah Mushaf
+  surahHeaderBefore?: { surah: number; name: string; showBasmala: boolean };
+  items: MushafLineItem[];
+}
+
 export interface MushafPageData {
   pageNumber: number;
   juz: number;
   surahs: { number: number; name: string }[];
   ayahs: PageAyah[];
   allWords: WordToken[];
+  lines?: MushafLine[]; // Authentic 15-line Madinah Mushaf layout when cached/fetched
 }
 
 export interface SurahMeta {
@@ -56,6 +70,7 @@ export interface AppSettings {
   hideMode: HideMode;
   fontSize: number;
   showMistakes: boolean;
+  lockToCurrentPage: boolean;
   lastPage: number;
   reviewedPages: number[];
 }

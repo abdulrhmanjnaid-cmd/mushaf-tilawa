@@ -1,4 +1,4 @@
-const SHELL_CACHE = "mushaf-tilawa-shell-v1";
+const SHELL_CACHE = "mushaf-tilawa-shell-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -31,7 +31,7 @@ self.addEventListener("fetch", (event) => {
   // Let Tilawa SDK handle its own Cache API for models/reference/WASM
   if (url.hostname === "tilawa.dev") return;
   // Let IndexedDB handle AlQuran Cloud JSON
-  if (url.hostname === "api.alquran.cloud") return;
+  if (url.hostname === "api.alquran.cloud" || url.hostname === "api.quran.com") return;
 
   // Cache-first with background refresh for same-origin assets and Google Fonts
   const isSameOrigin = url.origin === self.location.origin;
