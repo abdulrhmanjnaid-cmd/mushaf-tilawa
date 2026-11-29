@@ -15,12 +15,6 @@
     />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Cairo:wght@400;600;700&display=swap"
-      rel="stylesheet"
-    />
     <title>مصحف المراجعة — تلاوة</title>
   </head>
   <body>
@@ -67,6 +61,8 @@
         </div>
       </div>
 
+      <div class="progress-line"><div id="progress-fill"></div></div>
+
       <div id="download-banner" class="download-banner hidden">
         <div class="download-row">
           <span id="download-label">جاري التحميل...</span>
@@ -92,9 +88,9 @@
             </div>
 
             <footer class="mushaf-footer">
-              <button id="btn-prev-page" class="page-nav-btn" type="button">→ السابقة</button>
+              <button id="btn-prev-page" class="page-nav-btn" type="button" aria-label="الصفحة السابقة"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
               <span id="footer-page-num" class="footer-page-num">١</span>
-              <button id="btn-next-page" class="page-nav-btn" type="button">التالية ←</button>
+              <button id="btn-next-page" class="page-nav-btn" type="button" aria-label="الصفحة التالية"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
             </footer>
           </div>
         </article>
@@ -102,18 +98,18 @@
 
       <nav class="bottom-dock" aria-label="أدوات المراجعة">
         <button id="btn-reveal-word" class="dock-btn" type="button" title="إظهار الكلمة التالية">
-          <span class="dock-icon">+١</span>
+          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
           <span class="dock-label">كلمة</span>
         </button>
 
         <button id="btn-reveal-ayah" class="dock-btn" type="button" title="إظهار الآية كاملة">
-          <span class="dock-icon">آية</span>
-          <span class="dock-label">إظهار الآية</span>
+          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg></span>
+          <span class="dock-label">الآية</span>
         </button>
 
         <button id="btn-mic" class="mic-btn" type="button" aria-label="بدء التلاوة">
           <span id="mic-ring" class="mic-ring"></span>
-          <svg id="mic-icon" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2">
+          <svg id="mic-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
             <rect x="9" y="2" width="6" height="12" rx="3" />
             <path d="M5 10a7 7 0 0 0 14 0" />
             <line x1="12" y1="17" x2="12" y2="21" />
@@ -122,12 +118,12 @@
         </button>
 
         <button id="btn-toggle-mode" class="dock-btn" type="button" title="تبديل وضع الإخفاء">
-          <span id="mode-icon" class="dock-icon">👁</span>
+          <span id="mode-icon" class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
           <span id="mode-label" class="dock-label">مخفي</span>
         </button>
 
         <button id="btn-reset-page" class="dock-btn" type="button" title="إعادة إخفاء الصفحة">
-          <span class="dock-icon">↺</span>
+          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>
           <span class="dock-label">إعادة</span>
         </button>
       </nav>
