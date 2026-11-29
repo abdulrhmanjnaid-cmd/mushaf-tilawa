@@ -1,4 +1,4 @@
-const SHELL_CACHE = "mushaf-tilawa-shell-v2";
+const SHELL_CACHE = "mushaf-tilawa-shell-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

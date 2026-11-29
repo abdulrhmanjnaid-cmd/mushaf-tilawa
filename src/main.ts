@@ -379,6 +379,52 @@ function renderFallbackFlowDom(data: MushafPageData): DocumentFragment {
   return frag;
 }
 
+
+function fitMushafToScreen(): void {
+  const grid = elMushafContent.querySelector<HTMLElement>(".mushaf-lines-grid");
+  if (!grid) {
+    elMushafContent.classList.add("scrollable-fallback");
+    return;
+  }
+  elMushafContent.classList.remove("scrollable-fallback");
+
+  const containerW = elMushafContent.clientWidth;
+  const containerH = elMushafContent.clientHeight;
+  if (containerW <= 0 || containerH <= 0) return;
+
+  const lines = Array.from(grid.querySelectorAll<HTMLElement>(".mushaf-line"));
+  if (lines.length === 0) return;
+
+  // Binary search the largest font size (between 11px and user's max fontSize)
+  // where all 15 lines fit both horizontally AND vertically without scrolling.
+  let lo = 11;
+  let hi = Math.max(14, settings.fontSize);
+  let best = lo;
+
+  for (let iter = 0; iter < 10; iter++) {
+    const mid = (lo + hi) / 2;
+    document.documentElement.style.setProperty("--mushaf-font-size", `${mid.toFixed(2)}px`);
+
+    let fitsWidth = true;
+    for (const line of lines) {
+      if (line.scrollWidth > containerW + 2) {
+        fitsWidth = false;
+        break;
+      }
+    }
+    const fitsHeight = grid.scrollHeight <= containerH + 2;
+
+    if (fitsWidth && fitsHeight) {
+      best = mid;
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+
+  document.documentElement.style.setProperty("--mushaf-font-size", `${best.toFixed(2)}px`);
+}
+
 function renderPage(pageNum: number, preserveRevealState = false): void {
   if (!repo) return;
   const safePage = Math.max(1, Math.min(604, pageNum));
@@ -406,6 +452,7 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   elMushafContent.innerHTML = "";
   if (data.lines && data.lines.length > 0) {
     elMushafContent.appendChild(renderLinesDom(data.lines, safePage));
+    requestAnimationFrame(() => fitMushafToScreen());
   } else {
     elMushafContent.appendChild(renderFallbackFlowDom(data));
   }
@@ -420,6 +467,7 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
       elMushafContent.innerHTML = "";
       elMushafContent.appendChild(renderLinesDom(lines, safePage));
       renderWordStates();
+      requestAnimationFrame(() => fitMushafToScreen());
     });
   }
 
@@ -861,6 +909,7 @@ function bindEvents(): void {
 
   elFontSizeRange.addEventListener("input", () => {
     applyFontSize(Number(elFontSizeRange.value));
+    requestAnimationFrame(() => fitMushafToScreen());
   });
 
   elToggleMistakes.checked = settings.showMistakes;
@@ -899,6 +948,8 @@ function bindEvents(): void {
   });
 
   setupSwipeNavigation();
+  window.addEventListener("resize", () => requestAnimationFrame(() => fitMushafToScreen()));
+  if (document.fonts?.ready) { void document.fonts.ready.then(() => fitMushafToScreen()); }
 }
 
 async function init(): Promise<void> {
