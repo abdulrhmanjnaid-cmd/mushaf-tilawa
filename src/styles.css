@@ -1818,3 +1818,78 @@ input[type="range"] {
 .ayah-number {
   cursor: pointer;
 }
+
+/* ===== v17 Stage 3: Immersive Focus Mode & Single Clear Button Polish ===== */
+input[type="search"]::-webkit-search-cancel-button,
+.search-input-wrap input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.top-bar,
+.bottom-dock {
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.24s ease;
+}
+
+.app-shell.focus-mode .top-bar {
+  display: none;
+}
+
+.app-shell.focus-mode .progress-line {
+  height: 2px;
+}
+
+.app-shell.focus-mode .bottom-dock {
+  transform: translate(-50%, 110%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-shell.focus-mode .mushaf-stage {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+}
+
+.focus-float-bar {
+  position: fixed;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--btn-surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.focus-pill-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--fg-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.focus-pill-btn:active {
+  transform: scale(0.92);
+}
+
+.focus-mic-btn {
+  background: linear-gradient(145deg, #32d596, var(--accent));
+  color: #ffffff;
+}
+
+.focus-mic-btn.recording {
+  background: linear-gradient(145deg, #e55346, #c63024);
+  box-shadow: 0 0 0 4px rgba(224, 75, 62, 0.24);
+}

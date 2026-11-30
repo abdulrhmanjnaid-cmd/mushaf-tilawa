@@ -42,6 +42,14 @@
 
         <div class="top-actions">
           <span id="status-dot" class="status-dot" title="جاهز"></span>
+          <button id="btn-focus-mode" class="icon-btn" type="button" aria-label="وضع التركيز الكامل" title="وضع التركيز الكامل">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+          </button>
           <button id="btn-test" class="icon-btn" type="button" aria-label="وضع الاختبار" title="وضع الاختبار">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
@@ -97,6 +105,24 @@
           </div>
         </article>
       </main>
+
+      <div id="focus-float-bar" class="focus-float-bar hidden" aria-label="أدوات وضع التركيز">
+        <button id="btn-focus-mic" class="focus-pill-btn focus-mic-btn" type="button" aria-label="بدء أو إيقاف التلاوة" title="الميكروفون">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3" />
+            <path d="M5 10a7 7 0 0 0 14 0" />
+            <line x1="12" y1="17" x2="12" y2="21" />
+          </svg>
+        </button>
+        <button id="btn-focus-exit" class="focus-pill-btn" type="button" aria-label="إظهار الأشرطة" title="إظهار الأشرطة">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 14 10 14 10 20" />
+            <polyline points="20 10 14 10 14 4" />
+            <line x1="14" y1="10" x2="21" y2="3" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+        </button>
+      </div>
 
       <nav class="bottom-dock" aria-label="أدوات المراجعة">
         <button id="btn-mic" class="mic-btn" type="button" aria-label="بدء التلاوة">
@@ -171,7 +197,7 @@
               <circle cx="11" cy="11" r="7" />
               <line x1="20" y1="20" x2="16.2" y2="16.2" />
             </svg>
-            <input id="input-quran-search" type="search" placeholder="ابحث في آيات المصحف دون إنترنت..." autocomplete="off" />
+            <input id="input-quran-search" type="text" inputmode="search" enterkeyhint="search" placeholder="ابحث في آيات المصحف دون إنترنت..." autocomplete="off" />
             <button id="btn-clear-search" class="clear-search-btn hidden" type="button" aria-label="مسح البحث">✕</button>
           </div>
           <div class="jump-inline">
@@ -362,10 +388,36 @@
 
           <div class="setting-group setting-toggle-row">
             <div>
+              <div class="setting-title">تنبيه اهتزازي خفيف عند الخطأ</div>
+              <div class="setting-hint">اهتزاز لطيف على الهاتف عند تأكيد خطأ أو إتمام الصفحة</div>
+            </div>
+            <input id="toggle-haptics" type="checkbox" checked />
+          </div>
+
+          <div class="setting-group setting-toggle-row">
+            <div>
+              <div class="setting-title">تسجيل الصفحة كمُراجعة تلقائياً</div>
+              <div class="setting-hint">تُضاف للمُراجعة والورد اليومي عند إتمام ٩٠٪ من كلماتها تلاوةً</div>
+            </div>
+            <input id="toggle-auto-review" type="checkbox" checked />
+          </div>
+
+          <div class="setting-group setting-toggle-row">
+            <div>
               <div class="setting-title">قفل التتبع على الصفحة الحالية فقط</div>
               <div class="setting-hint">عطّله للانتقال التلقائي لأي آية أو صفحة تالية دون توقف</div>
             </div>
             <input id="toggle-lock-page" type="checkbox" />
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-title">النسخ الاحتياطي للتقدم</div>
+            <div class="setting-hint">احفظ سجل المراجعة والورد ومواضع التثبيت في ملف JSON أو استعدها لاحقاً.</div>
+            <div class="segmented cols-2">
+              <button id="btn-export-backup" type="button" class="secondary-full-btn">تصدير التقدم</button>
+              <button id="btn-import-backup" type="button" class="seg-btn">استيراد نسخة</button>
+            </div>
+            <input id="input-import-backup" type="file" accept="application/json,.json" class="hidden" />
           </div>
 
           <div class="setting-group">

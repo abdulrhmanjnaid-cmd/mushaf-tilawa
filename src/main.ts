@@ -43,6 +43,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   reviewedPages: [],
   layout: "mushaf",
   reciter: "Husary_64kbps",
+  hapticsEnabled: true,
+  autoMarkReviewed: true,
 };
 
 const DEFAULT_PROGRESS: ProgressStore = {
@@ -80,6 +82,9 @@ function loadSettings(): AppSettings {
       reviewedPages: Array.isArray(parsed.reviewedPages) ? parsed.reviewedPages : [],
       layout: parsed.layout === "large" ? "large" : "mushaf",
       reciter: isValidReciter(parsed.reciter) ? parsed.reciter : "Husary_64kbps",
+      hapticsEnabled: typeof parsed.hapticsEnabled === "boolean" ? parsed.hapticsEnabled : true,
+      autoMarkReviewed:
+        typeof parsed.autoMarkReviewed === "boolean" ? parsed.autoMarkReviewed : true,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -102,7 +107,6 @@ function getLocalDateKey(date = new Date()): string {
 }
 
 function pruneProgressStore(store: ProgressStore): void {
-  // 1. Keep at most the last 365 days in dailyHistory
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - MAX_HISTORY_DAYS);
   const cutoffKey = getLocalDateKey(cutoff);
@@ -112,7 +116,6 @@ function pruneProgressStore(store: ProgressStore): void {
     }
   }
 
-  // 2. Cap weakSpots at MAX_WEAK_SPOTS (keep highest count & most recent)
   const weakKeys = Object.keys(store.weakSpots);
   if (weakKeys.length > MAX_WEAK_SPOTS) {
     const sorted = Object.values(store.weakSpots).sort(
@@ -244,6 +247,11 @@ const elPageFrame = document.querySelector<HTMLDivElement>(".mushaf-page-frame")
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
 
 const elAppShell = $<HTMLDivElement>("app");
+const elBtnFocusMode = $<HTMLButtonElement>("btn-focus-mode");
+const elFocusFloatBar = $<HTMLDivElement>("focus-float-bar");
+const elBtnFocusMic = $<HTMLButtonElement>("btn-focus-mic");
+const elBtnFocusExit = $<HTMLButtonElement>("btn-focus-exit");
+
 const modalCloseTimers = new WeakMap<HTMLElement, number>();
 function openModal(modal: HTMLElement): void {
   const prevTimer = modalCloseTimers.get(modal);
@@ -331,7 +339,12 @@ const elFontSizeRange = $<HTMLInputElement>("font-size-range");
 const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
 const elDailyGoalVal = $<HTMLSpanElement>("daily-goal-val");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
+const elToggleHaptics = $<HTMLInputElement>("toggle-haptics");
+const elToggleAutoReview = $<HTMLInputElement>("toggle-auto-review");
 const elToggleLockPage = $<HTMLInputElement>("toggle-lock-page");
+const elBtnExportBackup = $<HTMLButtonElement>("btn-export-backup");
+const elBtnImportBackup = $<HTMLButtonElement>("btn-import-backup");
+const elInputImportBackup = $<HTMLInputElement>("input-import-backup");
 const elOfflineStatusBox = $<HTMLDivElement>("offline-status-box");
 const elBtnPreloadModel = $<HTMLButtonElement>("btn-preload-model");
 
@@ -351,6 +364,8 @@ let reviewedSortMode: "due" | "order" = "due";
 let toastTimer: number | null = null;
 let wakeLock: WakeLockSentinel | null = null;
 let renderVersion = 0;
+let isFocusMode = false;
+let autoMarkedPageNum: number | null = null;
 
 // Search Index State (lazy-built in memory, 100% offline)
 interface SearchableAyah {
@@ -388,6 +403,25 @@ interface ActiveSession {
 
 let activeSession: ActiveSession | null = null;
 let pendingSummaryPages: number[] = [];
+
+function triggerHaptic(pattern: number | number[]): void {
+  if (!settings.hapticsEnabled) return;
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // ignore unsupported browsers
+  }
+}
+
+function setFocusMode(enabled: boolean): void {
+  isFocusMode = enabled;
+  elAppShell.classList.toggle("focus-mode", enabled);
+  elFocusFloatBar.classList.toggle("hidden", !enabled);
+  elBtnFocusMic.classList.toggle("recording", tilawa.isListening);
+  requestAnimationFrame(() => fitMushafToScreen());
+}
 
 function cleanSurahNameUi(name: string): string {
   return name
@@ -467,7 +501,6 @@ function getFullAyahDetails(surah: number, ayah: number): {
   let firstWordKey = `${surah}:${ayah}:1`;
   let foundFirst = false;
 
-  // An ayah can occasionally span two consecutive pages
   for (const p of [page, page + 1]) {
     const pageData = repo.pages.get(p);
     if (!pageData) continue;
@@ -521,7 +554,6 @@ async function toggleAyahAudio(): Promise<void> {
     return;
   }
 
-  // Avoid microphone echo if recitation tracking is active
   if (tilawa.isListening) {
     await stopListening(true);
   }
@@ -634,12 +666,10 @@ function openAyahActionSheet(surah: number, ayah: number): void {
   elAyahSheetTitle.textContent = `${details.surahNameUi} · آية ${toArabicDigits(details.ayah)}`;
   elAyahSheetText.textContent = `${details.text} ﴿${toArabicDigits(details.ayah)}﴾`;
 
-  // Sync reciter selector
   document.querySelectorAll<HTMLButtonElement>("#ayah-reciter-selector .seg-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.reciter === settings.reciter);
   });
 
-  // Reset tafsir box (show immediately if already cached!)
   const cacheKey = `${surah}:${ayah}`;
   if (tafsirCache[cacheKey]) {
     elAyahTafsirBox.textContent = tafsirCache[cacheKey];
@@ -849,6 +879,87 @@ function revertWeakSpotIfSessionAdded(mistakeId: string): void {
   }
   saveProgress(progress);
   updateWirdAndWeakBadges();
+}
+
+function exportBackupJson(): void {
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    settings,
+    progress,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `mushaf-tilawa-backup-${getLocalDateKey()}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast("تم تصدير نسخة احتياطية من تقدمك");
+}
+
+async function importBackupJson(file: File): Promise<void> {
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text) as {
+      settings?: Partial<AppSettings>;
+      progress?: Partial<ProgressStore>;
+    };
+    if (!parsed || typeof parsed !== "object" || (!parsed.settings && !parsed.progress)) {
+      throw new Error("Invalid backup file");
+    }
+
+    if (parsed.settings) {
+      const s = parsed.settings;
+      if (s.theme === "paper" || s.theme === "light" || s.theme === "dark") settings.theme = s.theme;
+      if (s.hideMode === "all" || s.hideMode === "none") settings.hideMode = s.hideMode;
+      if (typeof s.fontSize === "number") settings.fontSize = Math.min(46, Math.max(17, s.fontSize));
+      if (typeof s.showMistakes === "boolean") settings.showMistakes = s.showMistakes;
+      if (typeof s.lockToCurrentPage === "boolean") settings.lockToCurrentPage = s.lockToCurrentPage;
+      if (typeof s.hapticsEnabled === "boolean") settings.hapticsEnabled = s.hapticsEnabled;
+      if (typeof s.autoMarkReviewed === "boolean") settings.autoMarkReviewed = s.autoMarkReviewed;
+      if (s.layout === "mushaf" || s.layout === "large") settings.layout = s.layout;
+      if (isValidReciter(s.reciter)) settings.reciter = s.reciter;
+      if (typeof s.lastPage === "number" && s.lastPage >= 1 && s.lastPage <= 604) {
+        settings.lastPage = s.lastPage;
+      }
+      if (Array.isArray(s.reviewedPages)) {
+        settings.reviewedPages = s.reviewedPages.filter(
+          (n): n is number => typeof n === "number" && n >= 1 && n <= 604
+        );
+      }
+      saveSettings(settings);
+    }
+
+    if (parsed.progress) {
+      const pr = parsed.progress;
+      if (pr.weakSpots && typeof pr.weakSpots === "object") progress.weakSpots = pr.weakSpots;
+      if (pr.reviewMeta && typeof pr.reviewMeta === "object") progress.reviewMeta = pr.reviewMeta;
+      if (typeof pr.dailyGoal === "number") {
+        progress.dailyGoal = Math.min(20, Math.max(1, Math.round(pr.dailyGoal)));
+      }
+      if (pr.dailyHistory && typeof pr.dailyHistory === "object") {
+        progress.dailyHistory = pr.dailyHistory;
+      }
+      saveProgress(progress);
+    }
+
+    applyTheme(settings.theme);
+    applyFontSize(settings.fontSize);
+    applyHideMode(settings.hideMode, false);
+    applyLayout(settings.layout);
+    elToggleMistakes.checked = settings.showMistakes;
+    elToggleHaptics.checked = settings.hapticsEnabled;
+    elToggleAutoReview.checked = settings.autoMarkReviewed;
+    elToggleLockPage.checked = settings.lockToCurrentPage;
+    updateWirdAndWeakBadges();
+    renderPage(settings.lastPage);
+    showToast("تمت استعادة النسخة الاحتياطية بنجاح");
+  } catch {
+    showToast("ملف النسخة الاحتياطية غير صالح", true);
+  }
 }
 
 function applyTheme(theme: ThemeMode): void {
@@ -1184,6 +1295,8 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   const prevPageNum = currentPage?.pageNumber ?? null;
   const myVersion = ++renderVersion;
   currentPage = data;
+  autoMarkedPageNum = null;
+
   if (prevPageNum !== null && prevPageNum !== safePage) {
     const dir =
       Math.abs(safePage - prevPageNum) === 1
@@ -1292,6 +1405,26 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
     }
     activeWordKey = targetKey;
     renderWordStates();
+
+    // Auto-mark page as reviewed once >= 90% of its words are recited live
+    if (
+      settings.autoMarkReviewed &&
+      tilawa.isListening &&
+      orderedKeys.length > 0 &&
+      autoMarkedPageNum !== currentPage.pageNumber
+    ) {
+      let revealedCount = 0;
+      for (const k of orderedKeys) {
+        if (revealedKeys.has(k)) revealedCount++;
+      }
+      if (revealedCount / orderedKeys.length >= 0.9) {
+        autoMarkedPageNum = currentPage.pageNumber;
+        recordPageReviewed(currentPage.pageNumber, true);
+        updateWirdAndWeakBadges();
+        updateProgressAndBadges();
+        triggerHaptic(25);
+      }
+    }
 
     const activeEl = elMushafContent.querySelector<HTMLElement>(
       `.word-token[data-key="${targetKey}"]`
@@ -1471,6 +1604,7 @@ async function stopListening(suppressSummary = false): Promise<void> {
   await tilawa.stop();
   await releaseWakeLock();
   elBtnMic.classList.remove("recording");
+  elBtnFocusMic.classList.remove("recording");
   elBtnMic.setAttribute("aria-label", "بدء التلاوة");
   elMicRing.style.transform = "scale(1)";
   setStatus("توقّف الاستماع", "");
@@ -1489,6 +1623,7 @@ async function startListeningSession(): Promise<void> {
   stopAyahAudio();
 
   elBtnMic.classList.add("recording");
+  elBtnFocusMic.classList.add("recording");
   elBtnMic.setAttribute("aria-label", "إيقاف التلاوة");
   setStatus("جاري تجهيز الميكروفون والمحرّك...", "listening");
 
@@ -1540,6 +1675,7 @@ async function startListeningSession(): Promise<void> {
         recordWeakSpot(mistake);
         revealedKeys.add(mistake.wordKey);
         renderWordStates();
+        triggerHaptic([35, 45, 35]);
         showToast(`${formatErrorClassLabel(mistake.errorClass)} في الآية ${toArabicDigits(mistake.ayah)}`);
       }
     },
@@ -1561,6 +1697,7 @@ async function startListeningSession(): Promise<void> {
     },
     onError: (msg) => {
       elBtnMic.classList.remove("recording");
+      elBtnFocusMic.classList.remove("recording");
       elMicRing.style.transform = "scale(1)";
       setDownloadProgress(false);
       setStatus("تعذّر التشغيل", "warn");
@@ -1938,6 +2075,21 @@ function bindEvents(): void {
     void toggleListening();
   });
 
+  elBtnFocusMode.addEventListener("click", () => {
+    setFocusMode(!isFocusMode);
+  });
+  elBtnFocusExit.addEventListener("click", () => {
+    setFocusMode(false);
+  });
+  elBtnFocusMic.addEventListener("click", () => {
+    void toggleListening();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isFocusMode) {
+      setFocusMode(false);
+    }
+  });
+
   elMistakeBadge.addEventListener("click", () => {
     openIndexOnTab("weakspots");
   });
@@ -2140,7 +2292,7 @@ function bindEvents(): void {
     }
   });
 
-  // ===== الإعدادات =====
+  // ===== الإعدادات والنسخ الاحتياطي =====
   $<HTMLButtonElement>("btn-settings").addEventListener("click", () => {
     updateWirdAndWeakBadges();
     openModal(elModalSettings);
@@ -2162,6 +2314,18 @@ function bindEvents(): void {
     progress.dailyGoal = Math.min(20, progress.dailyGoal + 1);
     saveProgress(progress);
     updateWirdAndWeakBadges();
+  });
+
+  elBtnExportBackup.addEventListener("click", () => {
+    exportBackupJson();
+  });
+  elBtnImportBackup.addEventListener("click", () => {
+    elInputImportBackup.value = "";
+    elInputImportBackup.click();
+  });
+  elInputImportBackup.addEventListener("change", () => {
+    const file = elInputImportBackup.files?.[0];
+    if (file) void importBackupJson(file);
   });
 
   document.querySelectorAll<HTMLButtonElement>("#layout-selector .seg-btn").forEach((btn) => {
@@ -2341,6 +2505,19 @@ function bindEvents(): void {
     settings.showMistakes = elToggleMistakes.checked;
     saveSettings(settings);
     renderWordStates();
+  });
+
+  elToggleHaptics.checked = settings.hapticsEnabled;
+  elToggleHaptics.addEventListener("change", () => {
+    settings.hapticsEnabled = elToggleHaptics.checked;
+    saveSettings(settings);
+    if (settings.hapticsEnabled) triggerHaptic(20);
+  });
+
+  elToggleAutoReview.checked = settings.autoMarkReviewed;
+  elToggleAutoReview.addEventListener("change", () => {
+    settings.autoMarkReviewed = elToggleAutoReview.checked;
+    saveSettings(settings);
   });
 
   elToggleLockPage.checked = settings.lockToCurrentPage;
