@@ -2472,3 +2472,20 @@ input[type="range"]::-moz-range-thumb {
   padding: 3px 12px;
   font-size: 13px;
 }
+
+/* ===== v22 Polish: Unclipped Cairo Page Number & Non-Overlapping Focus Float Bar ===== */
+.footer-page-num {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  padding: 3px 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-shell.focus-mode.is-even-page .focus-float-bar {
+  left: auto;
+  right: 14px;
+}

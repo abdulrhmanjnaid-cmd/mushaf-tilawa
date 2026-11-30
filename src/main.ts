@@ -1423,6 +1423,7 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   elFooterPageNum.textContent = toArabicDigits(safePage);
   elMushafPage.classList.toggle("page-odd", safePage % 2 === 1);
   elMushafPage.classList.toggle("page-even", safePage % 2 === 0);
+  elAppShell.classList.toggle("is-even-page", safePage % 2 === 0);
 
   elMushafContent.innerHTML = "";
   if (data.lines && data.lines.length > 0) {
@@ -1524,18 +1525,19 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
   const orderedKeysBefore = getOrderedWordKeysOnPage();
   const wordPage = repo.getPageForAyah(surah, ayah);
 
-  // Strict Sequence Guard: enforce sequential word/ayah order and block jumping on mistakes
+  // Strict Sequence Guard: freeze strictly on expected word if reciter jumps to any other ayah/page
   if (settings.strictSequence) {
+    const firstHiddenIdx = orderedKeysBefore.findIndex((k) => !revealedKeys.has(k));
     const expectedIdx =
       strictLastReachedIdx >= 0
         ? Math.min(orderedKeysBefore.length - 1, strictLastReachedIdx + 1)
-        : Math.max(0, orderedKeysBefore.findIndex((k) => !revealedKeys.has(k)));
+        : Math.max(0, firstHiddenIdx);
     const expectedKey = orderedKeysBefore[expectedIdx];
 
     if (wordPage && wordPage !== currentPage.pageNumber) {
       const isNaturalNextPage =
         wordPage === currentPage.pageNumber + 1 &&
-        strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 3);
+        strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 2);
       if (!isNaturalNextPage) {
         if (expectedKey) flagStrictSequenceMistake(expectedKey);
         return;
@@ -1547,15 +1549,27 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
         if (expectedKey) flagStrictSequenceMistake(expectedKey);
         return;
       }
+
       if (strictLastReachedIdx === -1) {
-        // On a fresh page, require starting near the expected word (within first 3 words)
-        if (Math.abs(candidateIdx - expectedIdx) > 2) {
+        // Fresh page: allow starting only within the first 2 words of the expected position
+        if (candidateIdx < expectedIdx || candidateIdx > expectedIdx + 1) {
           if (expectedKey) flagStrictSequenceMistake(expectedKey);
           return;
         }
       } else {
         const jumpDelta = candidateIdx - strictLastReachedIdx;
-        if (jumpDelta < 0 || jumpDelta > 2) {
+        // Allow repeating the current word (0), advancing by 1 word, or at most +2 words inside the SAME ayah
+        const prevKey = orderedKeysBefore[strictLastReachedIdx] ?? "";
+        const prevAyahPrefix = prevKey.split(":").slice(0, 2).join(":");
+        const candAyahPrefix = `${surah}:${ayah}`;
+        const sameAyah = prevAyahPrefix === candAyahPrefix;
+
+        const isAllowedStep =
+          jumpDelta === 0 ||
+          jumpDelta === 1 ||
+          (jumpDelta === 2 && sameAyah);
+
+        if (!isAllowedStep) {
           if (expectedKey) flagStrictSequenceMistake(expectedKey);
           return;
         }
@@ -1841,6 +1855,19 @@ async function startListeningSession(): Promise<void> {
       revealUpToWord(word.surah, word.ayah, word.word);
     },
     onMistakeConfirmed: (mistake) => {
+      if (settings.strictSequence) {
+        const ordered = getOrderedWordKeysOnPage();
+        const mIdx = ordered.indexOf(mistake.wordKey);
+        const expectedIdx =
+          strictLastReachedIdx >= 0
+            ? Math.min(ordered.length - 1, strictLastReachedIdx + 1)
+            : Math.max(0, ordered.findIndex((k) => !revealedKeys.has(k)));
+        if (mIdx === -1 || Math.abs(mIdx - expectedIdx) > 1) {
+          const expectedKey = ordered[expectedIdx];
+          if (expectedKey) flagStrictSequenceMistake(expectedKey);
+          return;
+        }
+      }
       mistakesById.set(mistake.id, mistake);
       mistakesByWordKey.set(mistake.wordKey, mistake);
       if (activeSession && !activeSession.mistakes.some((m) => m.id === mistake.id)) {

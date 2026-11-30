@@ -141,7 +141,7 @@ export class TilawaController {
       const tilawa = await this.ensureLoaded(callbacks.onProgress);
 
       let session: TilawaSession;
-      const useMemorization = (lockToPage || strictSequence) && page.ayahs.length > 0;
+      const useMemorization = lockToPage && !strictSequence && page.ayahs.length > 0;
       if (useMemorization) {
         const targetSurah = startSurahOverride ?? page.ayahs[0].surah;
         const surahAyahs = page.ayahs.filter((a) => a.surah === targetSurah);
