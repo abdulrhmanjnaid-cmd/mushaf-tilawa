@@ -1922,3 +1922,361 @@ input[type="search"]::-webkit-search-cancel-button,
 .word-token.revealed .waqf-mark {
   opacity: 0.92;
 }
+
+/* ===== v19: Native-Grade Glassmorphism, Book-Spine Depth, Waveform Mic, Scrubber & Physics ===== */
+
+/* 1. Airy Translucent Top Bar & Meta Pill Chevron */
+.top-bar {
+  background: color-mix(in srgb, var(--bg-bar) 88%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
+}
+
+.meta-pill {
+  border-radius: 14px;
+  border-color: color-mix(in srgb, var(--border) 78%, transparent);
+  transition: background-color 0.18s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.meta-pill:active {
+  transform: scale(0.985);
+}
+
+.meta-surah-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.meta-chevron {
+  color: var(--fg-muted);
+  opacity: 0.75;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* 2. Authentic Odd/Even Book-Spine Depth & 3D Perspective Stage */
+.mushaf-page {
+  perspective: 1150px;
+  border-left: none;
+  border-right: none;
+  transition: box-shadow 0.3s ease;
+}
+
+.mushaf-page.page-odd {
+  border-left: 3px double var(--spine-line);
+  box-shadow: inset 14px 0 22px -18px rgba(0, 0, 0, 0.28);
+}
+
+.mushaf-page.page-even {
+  border-right: 3px double var(--spine-line);
+  box-shadow: inset -14px 0 22px -18px rgba(0, 0, 0, 0.28);
+}
+
+[data-theme="dark"] .mushaf-page.page-odd {
+  box-shadow: inset 16px 0 24px -18px rgba(0, 0, 0, 0.72);
+}
+
+[data-theme="dark"] .mushaf-page.page-even {
+  box-shadow: inset -16px 0 24px -18px rgba(0, 0, 0, 0.72);
+}
+
+/* Enhanced 3D-hinted Page Turn Keyframes */
+@keyframes pageEnterNext {
+  0% {
+    opacity: 0;
+    transform: translateX(-30px) rotateY(4deg) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes pageEnterPrev {
+  0% {
+    opacity: 0;
+    transform: translateX(30px) rotateY(-4deg) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg) scale(1);
+  }
+}
+
+/* 3. Interactive Page Number Button & Floating Quick Page Scrubber */
+.footer-page-num {
+  border: none;
+  background: transparent;
+  padding: 4px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+
+.footer-page-num:active {
+  background: var(--bg-pill);
+  color: var(--accent-deep);
+  transform: scale(0.94);
+}
+
+.page-scrubber {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+  width: min(92vw, 540px);
+  z-index: 35;
+  background: color-mix(in srgb, var(--btn-surface) 92%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 11px 14px 13px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: toastSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.scrubber-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scrubber-preview {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scrubber-close-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-pill);
+  color: var(--fg-muted);
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* 4. Unified Frosted Glass Bottom Dock Pill + Live Audio Waveform Mic */
+.dock-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--btn-surface) 84%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dock-pill .dock-btn {
+  width: 42px;
+  height: 42px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.dock-pill .dock-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.dock-pill .dock-btn:active {
+  transform: scale(0.9);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.stat-pill {
+  background: color-mix(in srgb, var(--btn-surface) 82%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Live Waveform & Dual Breathing Halo on Mic Button */
+.mic-ring-outer {
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mic-btn.recording .mic-ring-outer {
+  animation: micBreath 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes micBreath {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.42;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+.mic-wave {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+}
+
+.mic-btn.recording #mic-icon {
+  display: none;
+}
+
+.mic-btn.recording .mic-wave {
+  display: inline-flex;
+}
+
+.wave-bar {
+  width: 3.5px;
+  height: 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: height 0.09s ease;
+  animation: waveIdle 1.1s ease-in-out infinite;
+}
+
+.wave-bar:nth-child(2) {
+  height: 18px;
+  animation-delay: 0.18s;
+}
+
+.wave-bar:nth-child(3) {
+  height: 12px;
+  animation-delay: 0.34s;
+}
+
+@keyframes waveIdle {
+  0%, 100% {
+    transform: scaleY(0.75);
+  }
+  50% {
+    transform: scaleY(1.12);
+  }
+}
+
+/* 5. Sliding Tab Indicator in Index Modal */
+.tabs-row {
+  position: relative;
+}
+
+.tab-btn {
+  border-bottom: none;
+  transition: color 0.2s ease;
+}
+
+.tabs-indicator {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 25%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+}
+
+/* 6. Native iOS/Tarteel Pill Toggle Switches & Custom Range Sliders */
+.setting-toggle-row input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-muted) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.24s cubic-bezier(0.32, 0.72, 0, 1), border-color 0.24s ease;
+}
+
+.setting-toggle-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+  transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.setting-toggle-row input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.setting-toggle-row input[type="checkbox"]:checked::after {
+  transform: translateX(20px);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-muted) 22%, transparent);
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px var(--accent-glow);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:active {
+  transform: scale(1.16);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px var(--accent-glow);
+  cursor: pointer;
+}
+
+/* 7. Draggable Sheet Header Cursor Hint */
+.modal-header {
+  touch-action: none;
+  user-select: none;
+}

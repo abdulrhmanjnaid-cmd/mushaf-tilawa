@@ -241,6 +241,7 @@ const elDownloadPct = $<HTMLSpanElement>("download-pct");
 const elDownloadFill = $<HTMLDivElement>("download-fill");
 const elToast = $<HTMLDivElement>("toast");
 const elMushafStage = $<HTMLElement>("mushaf-stage");
+const elMushafPage = $<HTMLElement>("mushaf-page");
 const elPageFrame = document.querySelector<HTMLDivElement>(".mushaf-page-frame")!;
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
 
@@ -252,6 +253,7 @@ const elBtnFocusExit = $<HTMLButtonElement>("btn-focus-exit");
 
 const modalCloseTimers = new WeakMap<HTMLElement, number>();
 function openModal(modal: HTMLElement): void {
+  elPageScrubber.classList.add("hidden");
   const prevTimer = modalCloseTimers.get(modal);
   if (prevTimer !== undefined) {
     window.clearTimeout(prevTimer);
@@ -286,7 +288,12 @@ function animatePageTurn(direction: "next" | "prev" | "fade"): void {
   );
 }
 
-const elFooterPageNum = $<HTMLSpanElement>("footer-page-num");
+const elFooterPageNum = $<HTMLButtonElement>("footer-page-num");
+const elPageScrubber = $<HTMLDivElement>("page-scrubber");
+const elScrubberPreview = $<HTMLSpanElement>("scrubber-preview");
+const elScrubberRange = $<HTMLInputElement>("scrubber-range");
+const elCloseScrubber = $<HTMLButtonElement>("close-scrubber");
+const elMicWaveBars = Array.from(document.querySelectorAll<HTMLSpanElement>("#mic-wave .wave-bar"));
 const elBtnPrevPage = $<HTMLButtonElement>("btn-prev-page");
 const elBtnNextPage = $<HTMLButtonElement>("btn-next-page");
 const elBtnReviewed = $<HTMLButtonElement>("btn-reviewed");
@@ -302,6 +309,7 @@ const elBtnResetPage = $<HTMLButtonElement>("btn-reset-page");
 const elModalIndex = $<HTMLDivElement>("modal-index");
 const elIndexList = $<HTMLDivElement>("index-list");
 const elIndexTabsRow = $<HTMLDivElement>("index-tabs-row");
+const elTabsIndicator = $<HTMLSpanElement>("tabs-indicator");
 const elInputQuranSearch = $<HTMLInputElement>("input-quran-search");
 const elBtnClearSearch = $<HTMLButtonElement>("btn-clear-search");
 const elInputPageJump = $<HTMLInputElement>("input-page-jump");
@@ -1057,6 +1065,7 @@ function applyHideMode(mode: HideMode, resetCurrentPage = true): void {
   });
 
   elModeLabel.textContent = safeMode === "none" ? "ظاهر" : "مخفي";
+  elBtnToggleMode.classList.toggle("is-active", safeMode === "all");
   saveSettings(settings);
 
   if (resetCurrentPage && currentPage) {
@@ -1388,6 +1397,8 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   elMetaSurah.textContent = surahNames || "المصحف الشريف";
   elMetaSub.textContent = `صفحة ${toArabicDigits(safePage)} | جزء ${toArabicDigits(data.juz)}`;
   elFooterPageNum.textContent = toArabicDigits(safePage);
+  elMushafPage.classList.toggle("page-odd", safePage % 2 === 1);
+  elMushafPage.classList.toggle("page-even", safePage % 2 === 0);
   elBtnPrevPage.disabled = safePage <= (testRange?.from ?? 1);
   elBtnNextPage.disabled = safePage >= (testRange?.to ?? 604);
 
@@ -1744,6 +1755,14 @@ async function startListeningSession(): Promise<void> {
     onMicLevel: (db) => {
       const norm = Math.max(0, Math.min(1, (db + 55) / 45));
       elMicRing.style.transform = `scale(${(1 + norm * 0.35).toFixed(2)})`;
+      if (elMicWaveBars.length === 3) {
+        const h1 = Math.round(7 + norm * 11);
+        const h2 = Math.round(10 + norm * 14);
+        const h3 = Math.round(6 + norm * 12);
+        elMicWaveBars[0].style.height = `${h1}px`;
+        elMicWaveBars[1].style.height = `${h2}px`;
+        elMicWaveBars[2].style.height = `${h3}px`;
+      }
     },
     onError: (msg) => {
       elBtnMic.classList.remove("recording");
@@ -1789,6 +1808,83 @@ async function navigateToPage(pageNum: number): Promise<void> {
   }
 }
 
+function updateTabIndicator(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void {
+  const order: Array<"surahs" | "juzs" | "reviewed" | "weakspots"> = [
+    "surahs",
+    "juzs",
+    "reviewed",
+    "weakspots",
+  ];
+  const idx = Math.max(0, order.indexOf(tab));
+  elTabsIndicator.style.transform = `translateX(-${idx * 100}%)`;
+}
+
+function updateScrubberPreview(pageNum: number): void {
+  const data = repo?.pages.get(pageNum);
+  const surahText = data?.surahs.length
+    ? cleanSurahNameUi(data.surahs[0].name)
+    : "المصحف الشريف";
+  const juzNum = data?.juz ?? 1;
+  elScrubberPreview.textContent = `${surahText} · ص ${toArabicDigits(pageNum)} · جزء ${toArabicDigits(juzNum)}`;
+}
+
+function setupSheetDragDismiss(): void {
+  document.querySelectorAll<HTMLElement>(".modal-backdrop").forEach((backdrop) => {
+    const sheet = backdrop.querySelector<HTMLElement>(".modal-sheet");
+    const header = backdrop.querySelector<HTMLElement>(".modal-header");
+    if (!sheet || !header) return;
+
+    let startY = 0;
+    let startTime = 0;
+    let currentDy = 0;
+    let dragging = false;
+
+    header.addEventListener(
+      "touchstart",
+      (e) => {
+        if (e.touches.length !== 1) return;
+        const target = e.target as HTMLElement | null;
+        if (target?.closest("button")) return;
+        startY = e.touches[0].clientY;
+        startTime = Date.now();
+        currentDy = 0;
+        dragging = true;
+        sheet.style.transition = "none";
+      },
+      { passive: true }
+    );
+
+    header.addEventListener(
+      "touchmove",
+      (e) => {
+        if (!dragging || e.touches.length !== 1) return;
+        const dy = Math.max(0, e.touches[0].clientY - startY);
+        currentDy = dy;
+        sheet.style.transform = `translateY(${dy.toFixed(1)}px)`;
+        const fade = Math.max(0.2, 1 - dy / 340);
+        backdrop.style.opacity = fade.toFixed(2);
+      },
+      { passive: true }
+    );
+
+    const finishDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      const elapsed = Date.now() - startTime;
+      sheet.style.transition = "";
+      sheet.style.transform = "";
+      backdrop.style.opacity = "";
+      if (currentDy > 90 || (currentDy > 42 && elapsed < 220)) {
+        if (backdrop === elModalAyah) stopAyahAudio();
+        closeModal(backdrop);
+      }
+    };
+
+    header.addEventListener("touchend", finishDrag, { passive: true });
+    header.addEventListener("touchcancel", finishDrag, { passive: true });
+  });
+}
+
 function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void {
   elInputQuranSearch.value = "";
   elBtnClearSearch.classList.add("hidden");
@@ -1797,6 +1893,7 @@ function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void
   document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === tab);
   });
+  updateTabIndicator(tab);
   updateWirdAndWeakBadges();
   renderIndexList();
   openModal(elModalIndex);
@@ -2073,7 +2170,8 @@ function setupSwipeNavigation(): void {
       if (isHorizontalSwipe) {
         const damped = Math.max(-44, Math.min(44, dx * 0.34));
         const fade = Math.max(0.72, 1 - Math.abs(dx) / 360);
-        elPageFrame.style.transform = `translateX(${damped.toFixed(1)}px)`;
+        const tilt = (-damped * 0.1).toFixed(2);
+        elPageFrame.style.transform = `translateX(${damped.toFixed(1)}px) rotateY(${tilt}deg)`;
         elPageFrame.style.opacity = fade.toFixed(2);
       }
     },
@@ -2233,6 +2331,7 @@ function bindEvents(): void {
       btn.classList.add("active");
       currentIndexTab =
         (btn.dataset.tab as "surahs" | "juzs" | "reviewed" | "weakspots") ?? "surahs";
+      updateTabIndicator(currentIndexTab);
       renderIndexList();
     });
   });
@@ -2592,6 +2691,31 @@ function bindEvents(): void {
     }
   });
 
+  // ===== شريط التمرير السريع للصفحات (Quick Page Scrubber) =====
+  elFooterPageNum.addEventListener("click", () => {
+    if (!currentPage) return;
+    const willOpen = elPageScrubber.classList.contains("hidden");
+    elPageScrubber.classList.toggle("hidden", !willOpen);
+    if (willOpen) {
+      elScrubberRange.value = String(currentPage.pageNumber);
+      updateScrubberPreview(currentPage.pageNumber);
+    }
+  });
+  elCloseScrubber.addEventListener("click", () => {
+    elPageScrubber.classList.add("hidden");
+  });
+  elScrubberRange.addEventListener("input", () => {
+    updateScrubberPreview(Number(elScrubberRange.value));
+  });
+  elScrubberRange.addEventListener("change", () => {
+    const targetPage = Number(elScrubberRange.value);
+    elPageScrubber.classList.add("hidden");
+    if (targetPage >= 1 && targetPage <= 604) {
+      void navigateToPage(targetPage);
+    }
+  });
+
+  setupSheetDragDismiss();
   setupSwipeNavigation();
   window.addEventListener("resize", () => requestAnimationFrame(() => fitMushafToScreen()));
   if (typeof ResizeObserver !== "undefined") {
