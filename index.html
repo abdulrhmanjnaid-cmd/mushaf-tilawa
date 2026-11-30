@@ -193,14 +193,7 @@
               <button type="button" id="test-fill-juz" class="seg-btn">الجزء</button>
             </div>
           </div>
-          <div class="setting-group">
-            <label class="setting-title">إخفاء الكلمات أثناء الاختبار</label>
-            <div class="segmented cols-2" id="test-hide-selector">
-              <button type="button" data-test-hide="all" class="seg-btn active">إخفاء الكل</button>
-              <button type="button" data-test-hide="first-word" class="seg-btn">أول كلمة فقط</button>
-            </div>
-            <div class="setting-hint">أثناء الاختبار لا ينتقل التتبع ولا التصفح خارج النطاق.</div>
-          </div>
+          <div class="setting-hint">أثناء الاختبار تُخفى جميع الكلمات ولا ينتقل التتبع أو التصفح خارج النطاق.</div>
           <button id="btn-test-start" type="button" class="primary-small-btn" style="width:100%;padding:12px">ابدأ الاختبار</button>
           <button id="btn-test-stop" type="button" class="secondary-full-btn hidden">إنهاء الاختبار</button>
         </div>
@@ -226,9 +219,8 @@
 
           <div class="setting-group">
             <label class="setting-title">وضع إخفاء الكلمات</label>
-            <div class="segmented" id="hide-mode-selector">
+            <div class="segmented cols-2" id="hide-mode-selector">
               <button type="button" data-hide-val="all" class="seg-btn active">إخفاء الكل</button>
-              <button type="button" data-hide-val="first-word" class="seg-btn">أول كلمة فقط</button>
               <button type="button" data-hide-val="none" class="seg-btn">إظهار الكل</button>
             </div>
           </div>
