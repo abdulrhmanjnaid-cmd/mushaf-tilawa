@@ -136,9 +136,9 @@ function formatDurationAr(ms: number): string {
   const totalSec = Math.max(1, Math.round(ms / 1000));
   const mins = Math.floor(totalSec / 60);
   const secs = totalSec % 60;
-  const mm = String(mins).padStart(2, "0");
-  const ss = String(secs).padStart(2, "0");
-  return `${toArabicDigits(mm)}:${toArabicDigits(ss)}`;
+  const mm = (mins < 10 ? "٠" : "") + toArabicDigits(mins);
+  const ss = (secs < 10 ? "٠" : "") + toArabicDigits(secs);
+  return `${mm}:${ss}`;
 }
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
