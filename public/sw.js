@@ -15,8 +15,8 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(keys.filter((k) => k.startsWith("mushaf-tilawa-") && k !== CACHE).map((k) => caches.delete(k)))
       )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -26,6 +26,29 @@ self.addEventListener("fetch", (event) => {
   // نموذج التلاوة وWASM يديرهما محرك Tilawa بنفسه
   if (url.origin !== self.location.origin) return;
 
+  // استراتيجية Network-First لصفحة التنقل الرئيسية لضمان التقاط التحديثات فور النشر
+  if (req.mode === "navigate") {
+    event.respondWith(
+      caches.open(CACHE).then(async (cache) => {
+        try {
+          const fresh = await fetch(req);
+          if (fresh && fresh.ok) {
+            cache.put("./", fresh.clone()).catch(() => {});
+          }
+          return fresh;
+        } catch {
+          return (
+            (await cache.match(req, { ignoreSearch: true })) ||
+            (await cache.match("./")) ||
+            Response.error()
+          );
+        }
+      })
+    );
+    return;
+  }
+
+  // استراتيجية Cache-First للأصول الثابتة المجزّأة (JS/CSS/Fonts/Data)
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
@@ -35,7 +58,6 @@ self.addEventListener("fetch", (event) => {
         if (res && res.ok) cache.put(req, res.clone()).catch(() => {});
         return res;
       } catch {
-        if (req.mode === "navigate") return (await cache.match("./")) || Response.error();
         return Response.error();
       }
     })

@@ -10,7 +10,7 @@ import {
   toArabicDigits,
   type QuranRepository,
 } from "./quranData";
-import { TilawaController, translateErrorClass } from "./tilawaEngine";
+import { TilawaController, formatTilawaError, translateErrorClass } from "./tilawaEngine";
 import type {
   AppSettings,
   HideMode,
@@ -320,9 +320,6 @@ const elTabsIndicator = $<HTMLSpanElement>("tabs-indicator");
 const elInputQuranSearch = $<HTMLInputElement>("input-quran-search");
 const elBtnClearSearch = $<HTMLButtonElement>("btn-clear-search");
 const elInputPageJump = $<HTMLInputElement>("input-page-jump");
-const elWirdLabel = $<HTMLSpanElement>("wird-label");
-const elWirdStreak = $<HTMLSpanElement>("wird-streak");
-const elWirdFill = $<HTMLDivElement>("wird-fill");
 const elTabWeakCount = $<HTMLSpanElement>("tab-weak-count");
 
 const elModalAyah = $<HTMLDivElement>("modal-ayah");
@@ -350,7 +347,6 @@ const elBtnSummaryMarkReviewed = $<HTMLButtonElement>("btn-summary-mark-reviewed
 
 const elFontSizeRange = $<HTMLInputElement>("font-size-range");
 const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
-const elDailyGoalVal = $<HTMLSpanElement>("daily-goal-val");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
 const elToggleMistakeSound = $<HTMLInputElement>("toggle-mistake-sound");
 const elToggleStrictSequence = $<HTMLInputElement>("toggle-strict-sequence");
@@ -819,31 +815,6 @@ function attachLongPressHandlers(el: HTMLElement, surah: number, ayah: number): 
   });
 }
 
-function computeStreakDays(): number {
-  let streak = 0;
-  const cursor = new Date();
-  const todayKey = getLocalDateKey(cursor);
-  const todayCount = progress.dailyHistory[todayKey]?.length ?? 0;
-
-  if (todayCount > 0) {
-    streak = 1;
-    cursor.setDate(cursor.getDate() - 1);
-  } else {
-    cursor.setDate(cursor.getDate() - 1);
-  }
-
-  for (let i = 0; i < MAX_HISTORY_DAYS; i++) {
-    const key = getLocalDateKey(cursor);
-    if ((progress.dailyHistory[key]?.length ?? 0) > 0) {
-      streak++;
-      cursor.setDate(cursor.getDate() - 1);
-    } else {
-      break;
-    }
-  }
-  return streak;
-}
-
 function recordPageReviewed(pageNum: number, mark: boolean): void {
   const idx = settings.reviewedPages.indexOf(pageNum);
   const key = String(pageNum);
@@ -873,21 +844,7 @@ function recordPageReviewed(pageNum: number, mark: boolean): void {
   saveProgress(progress);
 }
 
-function updateWirdAndWeakBadges(): void {
-  const todayKey = getLocalDateKey();
-  const doneToday = progress.dailyHistory[todayKey]?.length ?? 0;
-  const goal = progress.dailyGoal;
-  const pct = Math.min(100, Math.round((doneToday / Math.max(1, goal)) * 100));
-  const streak = computeStreakDays();
-
-  elWirdLabel.textContent = `الورد اليومي: ${toArabicDigits(doneToday)} / ${toArabicDigits(goal)} صفحات`;
-  elWirdStreak.textContent =
-    streak > 0
-      ? `سلسلة: ${toArabicDigits(streak)} ${streak === 1 ? "يوم" : streak <= 10 ? "أيام" : "يوماً"}`
-      : "ابدأ وردك اليوم";
-  elWirdFill.style.width = `${pct}%`;
-  elDailyGoalVal.textContent = toArabicDigits(goal);
-
+function updateWeakBadges(): void {
   const weakCount = Object.keys(progress.weakSpots).length;
   if (weakCount > 0) {
     elTabWeakCount.textContent = toArabicDigits(weakCount);
@@ -943,7 +900,7 @@ function recordWeakSpot(mistake: MistakeItem): void {
     lastAt: Date.now(),
   };
   saveProgress(progress);
-  updateWirdAndWeakBadges();
+  updateWeakBadges();
 }
 
 function revertWeakSpotIfSessionAdded(mistakeId: string): void {
@@ -962,7 +919,7 @@ function revertWeakSpotIfSessionAdded(mistakeId: string): void {
     }
   }
   saveProgress(progress);
-  updateWirdAndWeakBadges();
+  updateWeakBadges();
 }
 
 function exportBackupJson(): void {
@@ -1048,70 +1005,9 @@ async function importBackupJson(file: File): Promise<void> {
     elToggleMistakeSound.checked = settings.mistakeSoundEnabled;
     elToggleStrictSequence.checked = settings.strictSequence;
     elToggleVad.checked = settings.vadEnabled;
+    elToggleLockPage.checked = settings.lockToCurrentPage;
     applyModelTierUi(settings.modelTier);
-    elToggleStrictSequence.checked = settings.strictSequence;
-    elToggleVad.checked = settings.vadEnabled;
-    applyModelTierUi(settings.modelTier);
-  elToggleStrictSequence.addEventListener("change", () => {
-    settings.strictSequence = elToggleStrictSequence.checked;
-    saveSettings(settings);
-    showToast(
-      settings.strictSequence
-        ? "تم تفعيل التتبع الصارم — لن يقفز المصحف لآية أخرى عند الخطأ"
-        : "تم إيقاف التتبع الصارم"
-    );
-    if (tilawa.isListening) {
-      void startListeningSession();
-    }
-  });
-
-  applyModelTierUi(settings.modelTier);
-  document.querySelectorAll<HTMLButtonElement>("#model-tier-selector .seg-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const nextTier: ModelTier = btn.dataset.tierVal === "full" ? "full" : "auto";
-      settings.modelTier = nextTier;
-      saveSettings(settings);
-      applyModelTierUi(nextTier);
-      elBtnPreloadModel.disabled = true;
-      try {
-        await tilawa.resetModel();
-        await tilawa.ensureLoaded((p) => {
-          const label =
-            nextTier === "full"
-              ? "جاري تحميل النموذج عالي الدقة (Full ~68 MB)..."
-              : "جاري تجهيز النموذج المتوازن...";
-          setDownloadProgress(true, label, p.fraction);
-        }, nextTier);
-        setDownloadProgress(false);
-        await refreshOfflineStatus();
-        showToast(
-          nextTier === "full"
-            ? "تم تحميل وتفعيل النموذج عالي الدقة (Full) بنجاح!"
-            : "تم تفعيل النموذج المتوازن (Auto)"
-        );
-      } catch {
-        setDownloadProgress(false);
-        showToast("تعذّر تحميل النموذج. تأكد من الاتصال بالإنترنت.", true);
-      } finally {
-        elBtnPreloadModel.disabled = false;
-      }
-    });
-  });
-
-  elToggleVad.checked = settings.vadEnabled;
-  elToggleVad.addEventListener("change", () => {
-    settings.vadEnabled = elToggleVad.checked;
-    saveSettings(settings);
-    showToast(
-      settings.vadEnabled ? "تم تفعيل عزل الضوضاء والصمت (VAD)" : "تم إيقاف عزل الضوضاء"
-    );
-    if (tilawa.isListening) {
-      void startListeningSession();
-    }
-  });
-
-  elToggleLockPage.checked = settings.lockToCurrentPage;
-    updateWirdAndWeakBadges();
+    updateWeakBadges();
     renderPage(settings.lastPage);
     showToast("تمت استعادة النسخة الاحتياطية بنجاح");
   } catch {
@@ -1590,12 +1486,13 @@ function flagStrictSequenceMistake(expectedKey: string): void {
   }
   if (settings.showMistakes) {
     recordWeakSpot(item);
-    revealedKeys.add(expectedKey);
-    activeWordKey = expectedKey;
-    renderWordStates();
-    playMistakeAlert();
-    showToast(`توقّف: أخطأت الموضع — أكمل من الكلمة المحددة (آية ${toArabicDigits(a)})`, true);
   }
+  revealedKeys.add(expectedKey);
+  activeWordKey = expectedKey;
+  renderWordStates();
+  setStatus("توقّف عند الخطأ — أعد الكلمة المحددة للمتابعة", "warn");
+  playMistakeAlert();
+  showToast(`توقّف: أخطأت الموضع — أكمل من الكلمة المحددة (آية ${toArabicDigits(a)})`, true);
 }
 
 function revealUpToWord(
@@ -1638,6 +1535,29 @@ function revealUpToWord(
         ? Math.min(orderedKeysBefore.length - 1, strictLastReachedIdx + 1)
         : Math.max(0, firstHiddenIdx);
     const expectedKey = orderedKeysBefore[expectedIdx];
+
+    // If the engine reports where the reciter was ACTUALLY heard (observedWord),
+    // verify it isn't in a completely different ayah or jumped far ahead/behind
+    if (observedWord) {
+      const obsKey = `${observedWord.surah}:${observedWord.ayah}:${observedWord.word}`;
+      const obsPage = repo.getPageForAyah(observedWord.surah, observedWord.ayah);
+      if (obsPage && obsPage !== currentPage.pageNumber) {
+        const isNaturalNextObs =
+          obsPage === currentPage.pageNumber + 1 &&
+          strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 2);
+        if (!isNaturalNextObs) {
+          if (expectedKey) flagStrictSequenceMistake(expectedKey);
+          return;
+        }
+      } else {
+        const obsIdx = orderedKeysBefore.indexOf(obsKey);
+        const obsRefIdx = strictLastReachedIdx >= 0 ? strictLastReachedIdx : expectedIdx;
+        if (obsIdx === -1 || obsIdx > obsRefIdx + 2 || obsIdx < obsRefIdx - 3) {
+          if (expectedKey) flagStrictSequenceMistake(expectedKey);
+          return;
+        }
+      }
+    }
 
     if (wordPage && wordPage !== currentPage.pageNumber) {
       const isNaturalNextPage =
@@ -1714,6 +1634,18 @@ function revealUpToWord(
       `.word-token[data-key="${targetKey}"]`
     );
     activeEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+    // In memorization mode on multi-surah pages, smoothly advance session to the next surah on the same page
+    if (tilawa.isListening && tilawa.mode === "memorization" && currentPage) {
+      const memSurah = tilawa.memorizationSurah;
+      if (memSurah && surah === memSurah && targetIdx + 1 < orderedKeys.length) {
+        const nextKey = orderedKeys[targetIdx + 1];
+        const nextSurah = Number(nextKey.split(":")[0]);
+        if (nextSurah && nextSurah !== memSurah) {
+          void startListeningSession();
+        }
+      }
+    }
   }
 }
 
@@ -1929,8 +1861,13 @@ async function startListeningSession(): Promise<void> {
     };
   }
 
+  strictFrozenKey = null;
+  const pageOrderedForStart = getOrderedWordKeysOnPage();
+  const firstHiddenIdxAtStart = pageOrderedForStart.findIndex((k) => !revealedKeys.has(k));
+  strictLastReachedIdx = firstHiddenIdxAtStart > 0 ? firstHiddenIdxAtStart - 1 : -1;
+
   const strictAnchor = (() => {
-    const firstHiddenKey = getOrderedWordKeysOnPage().find((k) => !revealedKeys.has(k));
+    const firstHiddenKey = pageOrderedForStart.find((k) => !revealedKeys.has(k));
     if (firstHiddenKey) {
       const [sStr, aStr] = firstHiddenKey.split(":");
       const sNum = Number(sStr);
@@ -2176,7 +2113,7 @@ function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void
     b.classList.toggle("active", b.dataset.tab === tab);
   });
   updateTabIndicator(tab);
-  updateWirdAndWeakBadges();
+  updateWeakBadges();
   renderIndexList();
   openModal(elModalIndex);
 }
@@ -2282,7 +2219,7 @@ function renderIndexList(): void {
     const reviewed = [...settings.reviewedPages];
     if (reviewed.length === 0) {
       elIndexList.innerHTML =
-        '<div class="empty-index">لم تميّز أي صفحة كمُراجعة بعد. اضغط على علامة الإشارة في الأعلى لحفظ تقدمك ومتابعة وردك اليومي.</div>';
+        '<div class="empty-index">لم تميّز أي صفحة كمُراجعة بعد. اضغط على علامة الإشارة في الأعلى لحفظ تقدمك.</div>';
       return;
     }
 
@@ -2382,7 +2319,7 @@ function renderIndexList(): void {
     row.querySelector<HTMLButtonElement>(".weak-resolve-btn")?.addEventListener("click", () => {
       delete progress.weakSpots[w.wordKey];
       saveProgress(progress);
-      updateWirdAndWeakBadges();
+      updateWeakBadges();
       renderWordStates();
       renderIndexList();
       showToast("تم تأكيد تثبيت الموضع");
@@ -2394,14 +2331,21 @@ function renderIndexList(): void {
 
 async function refreshOfflineStatus(): Promise<void> {
   const quranSaved = await isQuranCached();
+  let hasFullCached = tilawa.actualLoadedTier === "full";
+  let hasLiteCached = tilawa.actualLoadedTier === "lite";
   let modelSaved = tilawa.isModelReady;
-  if (!modelSaved && "caches" in window) {
+  if ("caches" in window) {
     try {
       const cache = await caches.open("tilawa-models");
       const keys = await cache.keys();
-      modelSaved = keys.length > 0;
+      if (keys.length > 0) modelSaved = true;
+      for (const req of keys) {
+        const u = req.url;
+        if (u.includes("spliced-clean-lite")) hasLiteCached = true;
+        else if (u.includes("spliced-clean")) hasFullCached = true;
+      }
     } catch {
-      modelSaved = false;
+      // ignore cache inspection failures
     }
   }
 
@@ -2412,13 +2356,23 @@ async function refreshOfflineStatus(): Promise<void> {
     layoutSaved = false;
   }
 
+  const cachedTiers: string[] = [];
+  if (hasFullCached) cachedTiers.push("عالي الدقة Full");
+  if (hasLiteCached) cachedTiers.push("خفيف Lite");
+  const modelStatusText =
+    cachedTiers.length > 0
+      ? `✓ محفوظ (${cachedTiers.join(" + ")})`
+      : modelSaved
+        ? "✓ محفوظ للعمل دون إنترنت"
+        : "سيُحمّل تلقائياً عند أول تلاوة";
+
   const lines = [
     `توزيع الأسطر وخطوط المصحف: ${layoutSaved ? "✓ محفوظ للعمل دون إنترنت" : "✗ غير محفوظ بعد (افتح التطبيق مرة بإنترنت)"}`,
     `نص المصحف (604 صفحة): ${quranSaved ? "✓ محفوظ للعمل دون إنترنت" : "✗ غير محفوظ بعد"}`,
-    `محرك التلاوة الصوتي: ${modelSaved ? "✓ محفوظ للعمل دون إنترنت" : "سيُحمّل تلقائياً عند أول تلاوة"}`,
+    `محرك التلاوة الصوتي: ${modelStatusText}`,
   ];
   if (tilawa.modelInfoSummary) {
-    lines.push(`المحرّك النشط: ${tilawa.modelInfoSummary}`);
+    lines.push(`المحرّك النشط الآن: ${tilawa.modelInfoSummary}`);
   }
   elOfflineStatusBox.innerHTML = lines.join("<br />");
 }
@@ -2491,13 +2445,32 @@ function setupSwipeNavigation(): void {
 }
 
 function registerServiceWorker(): void {
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {
+  if (!("serviceWorker" in navigator)) return;
+
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let swRefreshing = false;
+
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || swRefreshing) return;
+    swRefreshing = true;
+    window.location.reload();
+  });
+
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("./sw.js")
+      .then((reg) => {
+        void reg.update().catch(() => {});
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") {
+            void reg.update().catch(() => {});
+          }
+        });
+      })
+      .catch(() => {
         // non-fatal
       });
-    });
-  }
+  });
 }
 
 function bindEvents(): void {
@@ -2547,16 +2520,16 @@ function bindEvents(): void {
     recordPageReviewed(p, !already);
     showToast(
       !already
-        ? `تم تسجيل صفحة ${toArabicDigits(p)} ضمن المُراجعة والورد اليومي`
+        ? `تم تسجيل صفحة ${toArabicDigits(p)} ضمن المُراجعة`
         : `تمت إزالة صفحة ${toArabicDigits(p)} من المُراجعة`
     );
-    updateWirdAndWeakBadges();
+    updateWeakBadges();
     updateProgressAndBadges();
   });
 
   // ===== الفهرس والبحث الفوري دون إنترنت =====
   const openIndex = () => {
-    updateWirdAndWeakBadges();
+    updateWeakBadges();
     openModal(elModalIndex);
     renderIndexList();
   };
@@ -2697,7 +2670,7 @@ function bindEvents(): void {
       showToast("تمت إضافة الآية إلى مواضع التثبيت");
     }
     saveProgress(progress);
-    updateWirdAndWeakBadges();
+    updateWeakBadges();
     renderWordStates();
     updateAyahSheetActionButtons();
   });
@@ -2715,7 +2688,7 @@ function bindEvents(): void {
 
   // ===== الإعدادات والنسخ الاحتياطي =====
   $<HTMLButtonElement>("btn-settings").addEventListener("click", () => {
-    updateWirdAndWeakBadges();
+    updateWeakBadges();
     openModal(elModalSettings);
     void refreshOfflineStatus();
   });
@@ -2724,17 +2697,6 @@ function bindEvents(): void {
   });
   elModalSettings.addEventListener("click", (e) => {
     if (e.target === elModalSettings) closeModal(elModalSettings);
-  });
-
-  $<HTMLButtonElement>("btn-goal-dec").addEventListener("click", () => {
-    progress.dailyGoal = Math.max(1, progress.dailyGoal - 1);
-    saveProgress(progress);
-    updateWirdAndWeakBadges();
-  });
-  $<HTMLButtonElement>("btn-goal-inc").addEventListener("click", () => {
-    progress.dailyGoal = Math.min(20, progress.dailyGoal + 1);
-    saveProgress(progress);
-    updateWirdAndWeakBadges();
   });
 
   elBtnExportBackup.addEventListener("click", () => {
@@ -2896,10 +2858,10 @@ function bindEvents(): void {
     for (const p of pendingSummaryPages) {
       recordPageReviewed(p, true);
     }
-    updateWirdAndWeakBadges();
+    updateWeakBadges();
     updateProgressAndBadges();
     closeSummary();
-    showToast(`تم تسجيل ${toArabicDigits(pendingSummaryPages.length)} صفحة ضمن المُراجعة والورد اليومي`);
+    showToast(`تم تسجيل ${toArabicDigits(pendingSummaryPages.length)} صفحة ضمن المُراجعة`);
   });
 
   document.querySelectorAll<HTMLButtonElement>("#theme-selector .seg-btn").forEach((btn) => {
@@ -2935,6 +2897,73 @@ function bindEvents(): void {
     if (settings.mistakeSoundEnabled) playMistakeAlert();
   });
 
+  elToggleStrictSequence.checked = settings.strictSequence;
+  elToggleStrictSequence.addEventListener("change", () => {
+    settings.strictSequence = elToggleStrictSequence.checked;
+    saveSettings(settings);
+    showToast(
+      settings.strictSequence
+        ? "تم تفعيل التتبع الصارم — سيتوقف التتبع عند الخطأ ولن يقفز لآية أخرى"
+        : "تم إيقاف التتبع الصارم"
+    );
+    if (tilawa.isListening) {
+      void startListeningSession();
+    }
+  });
+
+  applyModelTierUi(settings.modelTier);
+  document.querySelectorAll<HTMLButtonElement>("#model-tier-selector .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const nextTier: ModelTier = btn.dataset.tierVal === "full" ? "full" : "auto";
+      settings.modelTier = nextTier;
+      saveSettings(settings);
+      applyModelTierUi(nextTier);
+      elBtnPreloadModel.disabled = true;
+      try {
+        await tilawa.resetModel();
+        await tilawa.ensureLoaded((p) => {
+          const stageLabel =
+            p.stage === "warmup"
+              ? "جاري تهيئة النموذج للاستماع..."
+              : p.stage === "reference"
+                ? "جاري تجهيز المرجع القرآني..."
+                : nextTier === "full"
+                  ? p.fromCache
+                    ? "جاري تحميل النموذج عالي الدقة (Full) من الذاكرة..."
+                    : "جاري تحميل النموذج عالي الدقة (Full ~68 MB)..."
+                  : p.fromCache
+                    ? "جاري تحميل النموذج المتوازن من الذاكرة..."
+                    : "جاري تحميل النموذج المتوازن...";
+          setDownloadProgress(true, stageLabel, p.fraction);
+        }, nextTier);
+        setDownloadProgress(false);
+        await refreshOfflineStatus();
+        showToast(
+          nextTier === "full"
+            ? "تم تحميل وتفعيل النموذج عالي الدقة (Full) بنجاح!"
+            : "تم تفعيل النموذج المتوازن (Auto)"
+        );
+      } catch (err) {
+        setDownloadProgress(false);
+        showToast(formatTilawaError(err), true);
+      } finally {
+        elBtnPreloadModel.disabled = false;
+      }
+    });
+  });
+
+  elToggleVad.checked = settings.vadEnabled;
+  elToggleVad.addEventListener("change", () => {
+    settings.vadEnabled = elToggleVad.checked;
+    saveSettings(settings);
+    showToast(
+      settings.vadEnabled ? "تم تفعيل عزل الضوضاء والصمت (VAD)" : "تم إيقاف عزل الضوضاء"
+    );
+    if (tilawa.isListening) {
+      void startListeningSession();
+    }
+  });
+
   elToggleLockPage.checked = settings.lockToCurrentPage;
   elToggleLockPage.addEventListener("change", () => {
     settings.lockToCurrentPage = elToggleLockPage.checked;
@@ -2950,14 +2979,22 @@ function bindEvents(): void {
     elBtnPreloadModel.disabled = true;
     try {
       await tilawa.ensureLoaded((p) => {
-        setDownloadProgress(true, "جاري تحميل وتجهيز نموذج التلاوة...", p.fraction);
+        const label =
+          settings.modelTier === "full"
+            ? "جاري تحميل وتجهيز النموذج عالي الدقة (Full ~68 MB)..."
+            : "جاري تحميل وتجهيز نموذج التلاوة...";
+        setDownloadProgress(true, label, p.fraction);
       }, settings.modelTier);
       setDownloadProgress(false);
-      showToast("تم تجهيز نموذج التلاوة للعمل دون إنترنت!");
+      showToast(
+        settings.modelTier === "full"
+          ? "تم تجهيز النموذج عالي الدقة (Full) للعمل دون إنترنت!"
+          : "تم تجهيز نموذج التلاوة للعمل دون إنترنت!"
+      );
       await refreshOfflineStatus();
-    } catch {
+    } catch (err) {
       setDownloadProgress(false);
-      showToast("تعذّر تحميل النموذج. تأكد من اتصالك بالإنترنت.", true);
+      showToast(formatTilawaError(err), true);
     } finally {
       elBtnPreloadModel.disabled = false;
     }
@@ -3003,7 +3040,7 @@ async function init(): Promise<void> {
   applyTheme(settings.theme);
   applyFontSize(settings.fontSize);
   applyHideMode(settings.hideMode, false);
-  updateWirdAndWeakBadges();
+  updateWeakBadges();
   bindEvents();
   registerServiceWorker();
 

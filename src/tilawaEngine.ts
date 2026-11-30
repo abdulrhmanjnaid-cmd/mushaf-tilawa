@@ -46,7 +46,7 @@ export function translateErrorClass(errorClass: string): string {
   return ERROR_CLASS_AR[errorClass] ?? "ملاحظة حفظ";
 }
 
-function formatTilawaError(err: unknown): string {
+export function formatTilawaError(err: unknown): string {
   if (err instanceof MicrophoneError) {
     if (err.reason === "denied") {
       return "تم رفض إذن الميكروفون. يرجى السماح للمتصفح باستخدام الميكروفون من الإعدادات.";
@@ -78,11 +78,14 @@ export class TilawaController {
   private tilawa: Tilawa | null = null;
   private loadedTier: ModelTier | null = null;
   private loadingPromise: Promise<Tilawa> | null = null;
+  private loadingTier: ModelTier | null = null;
+  private loadAbort: AbortController | null = null;
   private session: TilawaSession | null = null;
   private mic: Microphone | null = null;
   private unsubscribe: (() => void) | null = null;
   private active = false;
   private currentMode: "free" | "memorization" = "free";
+  private activeSurahInMemorization: number | null = null;
 
   get isListening(): boolean {
     return this.active;
@@ -92,8 +95,18 @@ export class TilawaController {
     return this.currentMode;
   }
 
+  get memorizationSurah(): number | null {
+    return this.currentMode === "memorization" ? this.activeSurahInMemorization : null;
+  }
+
   get isModelReady(): boolean {
     return this.tilawa !== null;
+  }
+
+  get actualLoadedTier(): "full" | "lite" | null {
+    const t = this.tilawa?.model.tier;
+    if (t === "full" || t === "lite") return t;
+    return null;
   }
 
   get modelInfoSummary(): string | null {
@@ -104,9 +117,15 @@ export class TilawaController {
 
   async resetModel(): Promise<void> {
     await this.stop();
+    if (this.loadAbort) {
+      this.loadAbort.abort();
+      this.loadAbort = null;
+    }
     const prev = this.tilawa;
     this.tilawa = null;
     this.loadedTier = null;
+    this.loadingPromise = null;
+    this.loadingTier = null;
     try {
       await prev?.dispose();
     } catch {
@@ -119,27 +138,52 @@ export class TilawaController {
     tier: ModelTier = "auto"
   ): Promise<Tilawa> {
     if (this.tilawa && this.loadedTier === tier) return this.tilawa;
+
+    if (this.loadingPromise) {
+      if (this.loadingTier === tier) return this.loadingPromise;
+      // Abort previous in-flight load for a different tier
+      this.loadAbort?.abort();
+      try {
+        await this.loadingPromise;
+      } catch {
+        // expected AbortError or load failure
+      }
+    }
+
     if (this.tilawa && this.loadedTier !== tier) {
       await this.resetModel();
     }
-    if (this.loadingPromise) return this.loadingPromise;
+
+    const controller = new AbortController();
+    this.loadAbort = controller;
+    this.loadingTier = tier;
 
     // Force WASM backend to avoid WebGPU JSEP kernel crashes across desktop/mobile GPUs
-    this.loadingPromise = createTilawa({
+    const promise = createTilawa({
       tier,
       providers: ["wasm"],
       onProgress,
+      signal: controller.signal,
     })
       .then((instance) => {
-        this.tilawa = instance;
-        this.loadedTier = tier;
+        if (this.loadAbort === controller) {
+          this.tilawa = instance;
+          this.loadedTier = tier;
+        }
         return instance;
       })
       .finally(() => {
-        this.loadingPromise = null;
+        if (this.loadingPromise === promise) {
+          this.loadingPromise = null;
+          this.loadingTier = null;
+        }
+        if (this.loadAbort === controller) {
+          this.loadAbort = null;
+        }
       });
 
-    return this.loadingPromise;
+    this.loadingPromise = promise;
+    return promise;
   }
 
   async start(
@@ -183,11 +227,13 @@ export class TilawaController {
           { confirm: { after: "next-word" } }
         );
         this.currentMode = "memorization";
+        this.activeSurahInMemorization = surah;
       } else {
         session = tilawa.startFreeRecitation({
           confirm: { after: "next-word" },
         });
         this.currentMode = "free";
+        this.activeSurahInMemorization = null;
       }
 
       this.session = session;
@@ -201,14 +247,20 @@ export class TilawaController {
             return;
           }
 
+          // Per @tilawa/core docs: ONLY advance/move word highlight on locked positions
+          // (acquiring, ambiguous, and lost are unconfirmed and cause jumpy/inaccurate tracking)
+          if (event.state !== "locked") {
+            return;
+          }
+
           const obsWord = event.observed[0]?.word;
           if (session.mode === "memorization") {
-            if (event.state === "locked" && event.expected) {
+            if (event.expected) {
               callbacks.onWordReached(event.expected, obsWord);
             } else if (obsWord) {
               callbacks.onWordReached(obsWord, obsWord);
             }
-          } else if (event.state === "locked" && obsWord) {
+          } else if (obsWord) {
             callbacks.onWordReached(obsWord, obsWord);
           }
         } else if (event.type === "checker") {
@@ -230,7 +282,7 @@ export class TilawaController {
 
       this.mic = await tilawa.listen(session, {
         prepared,
-        ...(options.vadEnabled ? { vad: { marginDb: 12, hangMs: 2800, preRollMs: 250 } } : {}),
+        ...(options.vadEnabled ? { vad: { marginDb: 10, hangMs: 3000, preRollMs: 300 } } : {}),
         onLevel: (db) => callbacks.onMicLevel(db),
         onError: (err) => {
           callbacks.onError(formatTilawaError(err));
@@ -246,6 +298,7 @@ export class TilawaController {
 
   async stop(): Promise<void> {
     this.active = false;
+    this.activeSurahInMemorization = null;
     await this.cleanupSession();
   }
 
