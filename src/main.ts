@@ -43,8 +43,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   reviewedPages: [],
   layout: "mushaf",
   reciter: "Husary_64kbps",
-  hapticsEnabled: true,
-  autoMarkReviewed: true,
+  mistakeSoundEnabled: true,
 };
 
 const DEFAULT_PROGRESS: ProgressStore = {
@@ -82,9 +81,8 @@ function loadSettings(): AppSettings {
       reviewedPages: Array.isArray(parsed.reviewedPages) ? parsed.reviewedPages : [],
       layout: parsed.layout === "large" ? "large" : "mushaf",
       reciter: isValidReciter(parsed.reciter) ? parsed.reciter : "Husary_64kbps",
-      hapticsEnabled: typeof parsed.hapticsEnabled === "boolean" ? parsed.hapticsEnabled : true,
-      autoMarkReviewed:
-        typeof parsed.autoMarkReviewed === "boolean" ? parsed.autoMarkReviewed : true,
+      mistakeSoundEnabled:
+        typeof parsed.mistakeSoundEnabled === "boolean" ? parsed.mistakeSoundEnabled : true,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -339,8 +337,7 @@ const elFontSizeRange = $<HTMLInputElement>("font-size-range");
 const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
 const elDailyGoalVal = $<HTMLSpanElement>("daily-goal-val");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
-const elToggleHaptics = $<HTMLInputElement>("toggle-haptics");
-const elToggleAutoReview = $<HTMLInputElement>("toggle-auto-review");
+const elToggleMistakeSound = $<HTMLInputElement>("toggle-mistake-sound");
 const elToggleLockPage = $<HTMLInputElement>("toggle-lock-page");
 const elBtnExportBackup = $<HTMLButtonElement>("btn-export-backup");
 const elBtnImportBackup = $<HTMLButtonElement>("btn-import-backup");
@@ -365,7 +362,6 @@ let toastTimer: number | null = null;
 let wakeLock: WakeLockSentinel | null = null;
 let renderVersion = 0;
 let isFocusMode = false;
-let autoMarkedPageNum: number | null = null;
 
 // Search Index State (lazy-built in memory, 100% offline)
 interface SearchableAyah {
@@ -404,15 +400,83 @@ interface ActiveSession {
 let activeSession: ActiveSession | null = null;
 let pendingSummaryPages: number[] = [];
 
-function triggerHaptic(pattern: number | number[]): void {
-  if (!settings.hapticsEnabled) return;
+let alertAudioCtx: AudioContext | null = null;
+
+function ensureAlertAudioCtx(): AudioContext | null {
   try {
-    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-      navigator.vibrate(pattern);
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!alertAudioCtx) {
+      alertAudioCtx = new AudioCtx();
+    }
+    if (alertAudioCtx.state === "suspended") {
+      void alertAudioCtx.resume();
+    }
+    return alertAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function playMistakeAlert(): void {
+  if (!settings.mistakeSoundEnabled) return;
+  try {
+    const ctx = ensureAlertAudioCtx();
+    if (ctx) {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 0.11);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.14, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
     }
   } catch {
-    // ignore unsupported browsers
+    // ignore audio errors
   }
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(60);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+const WAQF_CHAR_MAP: Record<string, string> = {
+  "ۖ": "صلى",
+  "ۗ": "قلى",
+  "ۘ": "م",
+  "ۙ": "لا",
+  "ۚ": "ج",
+  "ۛ": "∴",
+};
+
+function extractWaqfMarks(rawWord: string, trailingMark?: string): { cleanWord: string; waqfLabels: string[] } {
+  const labels: string[] = [];
+  const collect = (str: string): string =>
+    str.replace(/[ۖ-ۛ]/g, (ch) => {
+      const mapped = WAQF_CHAR_MAP[ch];
+      if (mapped) labels.push(mapped);
+      return "";
+    });
+
+  const cleanWord = collect(rawWord).trim();
+  if (trailingMark) {
+    const leftover = collect(trailingMark).trim();
+    if (leftover) {
+      return { cleanWord: cleanWord ? `${cleanWord} ${leftover}` : leftover, waqfLabels: labels };
+    }
+  }
+  return { cleanWord, waqfLabels: labels };
 }
 
 function setFocusMode(enabled: boolean): void {
@@ -918,8 +982,9 @@ async function importBackupJson(file: File): Promise<void> {
       if (typeof s.fontSize === "number") settings.fontSize = Math.min(46, Math.max(17, s.fontSize));
       if (typeof s.showMistakes === "boolean") settings.showMistakes = s.showMistakes;
       if (typeof s.lockToCurrentPage === "boolean") settings.lockToCurrentPage = s.lockToCurrentPage;
-      if (typeof s.hapticsEnabled === "boolean") settings.hapticsEnabled = s.hapticsEnabled;
-      if (typeof s.autoMarkReviewed === "boolean") settings.autoMarkReviewed = s.autoMarkReviewed;
+      if (typeof s.mistakeSoundEnabled === "boolean") {
+        settings.mistakeSoundEnabled = s.mistakeSoundEnabled;
+      }
       if (s.layout === "mushaf" || s.layout === "large") settings.layout = s.layout;
       if (isValidReciter(s.reciter)) settings.reciter = s.reciter;
       if (typeof s.lastPage === "number" && s.lastPage >= 1 && s.lastPage <= 604) {
@@ -951,8 +1016,7 @@ async function importBackupJson(file: File): Promise<void> {
     applyHideMode(settings.hideMode, false);
     applyLayout(settings.layout);
     elToggleMistakes.checked = settings.showMistakes;
-    elToggleHaptics.checked = settings.hapticsEnabled;
-    elToggleAutoReview.checked = settings.autoMarkReviewed;
+    elToggleMistakeSound.checked = settings.mistakeSoundEnabled;
     elToggleLockPage.checked = settings.lockToCurrentPage;
     updateWirdAndWeakBadges();
     renderPage(settings.lastPage);
@@ -1095,8 +1159,14 @@ function createWordElement(
   span.dataset.key = key;
   span.dataset.surah = String(surah);
   span.dataset.ayah = String(ayah);
-  const displayRaw = trailingMark ? `${text} ${trailingMark}` : text;
-  span.textContent = displayRaw;
+  const { cleanWord, waqfLabels } = extractWaqfMarks(text, trailingMark);
+  span.textContent = cleanWord;
+  if (waqfLabels.length > 0) {
+    const markEl = document.createElement("span");
+    markEl.className = "waqf-mark";
+    markEl.textContent = waqfLabels.join(" ");
+    span.appendChild(markEl);
+  }
 
   span.addEventListener("click", () => {
     if (suppressNextWordClick) return;
@@ -1295,7 +1365,6 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   const prevPageNum = currentPage?.pageNumber ?? null;
   const myVersion = ++renderVersion;
   currentPage = data;
-  autoMarkedPageNum = null;
 
   if (prevPageNum !== null && prevPageNum !== safePage) {
     const dir =
@@ -1405,26 +1474,6 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
     }
     activeWordKey = targetKey;
     renderWordStates();
-
-    // Auto-mark page as reviewed once >= 90% of its words are recited live
-    if (
-      settings.autoMarkReviewed &&
-      tilawa.isListening &&
-      orderedKeys.length > 0 &&
-      autoMarkedPageNum !== currentPage.pageNumber
-    ) {
-      let revealedCount = 0;
-      for (const k of orderedKeys) {
-        if (revealedKeys.has(k)) revealedCount++;
-      }
-      if (revealedCount / orderedKeys.length >= 0.9) {
-        autoMarkedPageNum = currentPage.pageNumber;
-        recordPageReviewed(currentPage.pageNumber, true);
-        updateWirdAndWeakBadges();
-        updateProgressAndBadges();
-        triggerHaptic(25);
-      }
-    }
 
     const activeEl = elMushafContent.querySelector<HTMLElement>(
       `.word-token[data-key="${targetKey}"]`
@@ -1621,6 +1670,7 @@ async function stopListening(suppressSummary = false): Promise<void> {
 async function startListeningSession(): Promise<void> {
   if (!currentPage) return;
   stopAyahAudio();
+  if (settings.mistakeSoundEnabled) ensureAlertAudioCtx();
 
   elBtnMic.classList.add("recording");
   elBtnFocusMic.classList.add("recording");
@@ -1675,7 +1725,7 @@ async function startListeningSession(): Promise<void> {
         recordWeakSpot(mistake);
         revealedKeys.add(mistake.wordKey);
         renderWordStates();
-        triggerHaptic([35, 45, 35]);
+        playMistakeAlert();
         showToast(`${formatErrorClassLabel(mistake.errorClass)} في الآية ${toArabicDigits(mistake.ayah)}`);
       }
     },
@@ -2507,17 +2557,11 @@ function bindEvents(): void {
     renderWordStates();
   });
 
-  elToggleHaptics.checked = settings.hapticsEnabled;
-  elToggleHaptics.addEventListener("change", () => {
-    settings.hapticsEnabled = elToggleHaptics.checked;
+  elToggleMistakeSound.checked = settings.mistakeSoundEnabled;
+  elToggleMistakeSound.addEventListener("change", () => {
+    settings.mistakeSoundEnabled = elToggleMistakeSound.checked;
     saveSettings(settings);
-    if (settings.hapticsEnabled) triggerHaptic(20);
-  });
-
-  elToggleAutoReview.checked = settings.autoMarkReviewed;
-  elToggleAutoReview.addEventListener("change", () => {
-    settings.autoMarkReviewed = elToggleAutoReview.checked;
-    saveSettings(settings);
+    if (settings.mistakeSoundEnabled) playMistakeAlert();
   });
 
   elToggleLockPage.checked = settings.lockToCurrentPage;

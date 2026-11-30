@@ -102,6 +102,5 @@ export interface AppSettings {
   reviewedPages: number[];
   layout: "mushaf" | "large";
   reciter: ReciterId;
-  hapticsEnabled: boolean;
-  autoMarkReviewed: boolean;
+  mistakeSoundEnabled: boolean;
 }

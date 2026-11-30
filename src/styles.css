@@ -1893,3 +1893,32 @@ input[type="search"]::-webkit-search-cancel-button,
   background: linear-gradient(145deg, #e55346, #c63024);
   box-shadow: 0 0 0 4px rgba(224, 75, 62, 0.24);
 }
+
+/* ===== v18 Polish: Ayah Number Baseline Alignment & Precision Waqf Marks ===== */
+.ayah-number {
+  transform: translateY(0.16em);
+}
+
+.waqf-mark {
+  display: inline-block;
+  font-family: var(--font-quran);
+  font-size: 0.45em;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--gold);
+  vertical-align: 0.52em;
+  margin-inline-start: 0.14em;
+  letter-spacing: 0;
+  pointer-events: none;
+  user-select: none;
+  transition: opacity 0.22s ease;
+}
+
+.word-token.hidden-word .waqf-mark {
+  opacity: 0;
+  text-shadow: none;
+}
+
+.word-token.revealed .waqf-mark {
+  opacity: 0.92;
+}
