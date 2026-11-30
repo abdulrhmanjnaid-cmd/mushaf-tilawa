@@ -2280,3 +2280,100 @@ input[type="range"]::-moz-range-thumb {
   touch-action: none;
   user-select: none;
 }
+
+/* ===== v20 Polish: Clear Book-Gutter Spine Shadow & Petite Glass Dock Pill ===== */
+.mushaf-page {
+  position: relative;
+}
+
+.mushaf-page.page-odd {
+  border-left: 2.5px solid var(--spine-line);
+  box-shadow: none;
+}
+
+.mushaf-page.page-even {
+  border-right: 2.5px solid var(--spine-line);
+  box-shadow: none;
+}
+
+.mushaf-page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 26px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.mushaf-page.page-odd::before {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    rgba(60, 44, 20, 0.16) 0%,
+    rgba(60, 44, 20, 0.06) 42%,
+    transparent 100%
+  );
+}
+
+.mushaf-page.page-even::before {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    rgba(60, 44, 20, 0.16) 0%,
+    rgba(60, 44, 20, 0.06) 42%,
+    transparent 100%
+  );
+}
+
+[data-theme="light"] .mushaf-page.page-odd::before {
+  background: linear-gradient(
+    to right,
+    rgba(15, 23, 42, 0.11) 0%,
+    rgba(15, 23, 42, 0.04) 42%,
+    transparent 100%
+  );
+}
+
+[data-theme="light"] .mushaf-page.page-even::before {
+  background: linear-gradient(
+    to left,
+    rgba(15, 23, 42, 0.11) 0%,
+    rgba(15, 23, 42, 0.04) 42%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .mushaf-page.page-odd::before {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.22) 45%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .mushaf-page.page-even::before {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.22) 45%,
+    transparent 100%
+  );
+}
+
+/* More Compact, Refined Glass Dock Pill */
+.dock-pill {
+  padding: 3px 5px;
+  gap: 2px;
+}
+
+.dock-pill .dock-btn {
+  width: 35px;
+  height: 35px;
+}
+
+.dock-pill .dock-btn svg {
+  width: 17px;
+  height: 17px;
+}

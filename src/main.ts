@@ -44,6 +44,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   layout: "mushaf",
   reciter: "Husary_64kbps",
   mistakeSoundEnabled: true,
+  strictSequence: false,
 };
 
 const DEFAULT_PROGRESS: ProgressStore = {
@@ -83,6 +84,8 @@ function loadSettings(): AppSettings {
       reciter: isValidReciter(parsed.reciter) ? parsed.reciter : "Husary_64kbps",
       mistakeSoundEnabled:
         typeof parsed.mistakeSoundEnabled === "boolean" ? parsed.mistakeSoundEnabled : true,
+      strictSequence:
+        typeof parsed.strictSequence === "boolean" ? parsed.strictSequence : false,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -193,6 +196,7 @@ function saveTafsirCache(cache: Record<string, string>): void {
 
 function formatErrorClassLabel(errorClass: string): string {
   if (errorClass === "manual_flag") return "موضع محدد للمراجعة";
+  if (errorClass === "off_sequence") return "خروج عن الموضع";
   return translateErrorClass(errorClass);
 }
 
@@ -346,6 +350,7 @@ const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
 const elDailyGoalVal = $<HTMLSpanElement>("daily-goal-val");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
 const elToggleMistakeSound = $<HTMLInputElement>("toggle-mistake-sound");
+const elToggleStrictSequence = $<HTMLInputElement>("toggle-strict-sequence");
 const elToggleLockPage = $<HTMLInputElement>("toggle-lock-page");
 const elBtnExportBackup = $<HTMLButtonElement>("btn-export-backup");
 const elBtnImportBackup = $<HTMLButtonElement>("btn-import-backup");
@@ -370,6 +375,8 @@ let toastTimer: number | null = null;
 let wakeLock: WakeLockSentinel | null = null;
 let renderVersion = 0;
 let isFocusMode = false;
+let strictLastReachedIdx = -1;
+let strictAlertCooldownUntil = 0;
 
 // Search Index State (lazy-built in memory, 100% offline)
 interface SearchableAyah {
@@ -993,6 +1000,9 @@ async function importBackupJson(file: File): Promise<void> {
       if (typeof s.mistakeSoundEnabled === "boolean") {
         settings.mistakeSoundEnabled = s.mistakeSoundEnabled;
       }
+      if (typeof s.strictSequence === "boolean") {
+        settings.strictSequence = s.strictSequence;
+      }
       if (s.layout === "mushaf" || s.layout === "large") settings.layout = s.layout;
       if (isValidReciter(s.reciter)) settings.reciter = s.reciter;
       if (typeof s.lastPage === "number" && s.lastPage >= 1 && s.lastPage <= 604) {
@@ -1025,7 +1035,19 @@ async function importBackupJson(file: File): Promise<void> {
     applyLayout(settings.layout);
     elToggleMistakes.checked = settings.showMistakes;
     elToggleMistakeSound.checked = settings.mistakeSoundEnabled;
-    elToggleLockPage.checked = settings.lockToCurrentPage;
+    elToggleStrictSequence.checked = settings.strictSequence;
+    elToggleStrictSequence.checked = settings.strictSequence;
+  elToggleStrictSequence.addEventListener("change", () => {
+    settings.strictSequence = elToggleStrictSequence.checked;
+    saveSettings(settings);
+    showToast(
+      settings.strictSequence
+        ? "تم تفعيل التتبع الصارم — لن يقفز المصحف لآية أخرى عند الخطأ"
+        : "تم إيقاف التتبع الصارم"
+    );
+  });
+
+  elToggleLockPage.checked = settings.lockToCurrentPage;
     updateWirdAndWeakBadges();
     renderPage(settings.lastPage);
     showToast("تمت استعادة النسخة الاحتياطية بنجاح");
@@ -1086,6 +1108,7 @@ function getOrderedWordKeysOnPage(): string[] {
 function resetPageRevealState(): void {
   revealedKeys = new Set<string>();
   activeWordKey = null;
+  strictLastReachedIdx = -1;
   mistakesById = new Map<string, MistakeItem>();
   mistakesByWordKey = new Map<string, MistakeItem>();
 
@@ -1461,10 +1484,76 @@ function jumpToWordAndPulse(pageNum: number, wordKey: string, revealAyah = true)
   });
 }
 
+function flagStrictSequenceMistake(expectedKey: string): void {
+  const now = Date.now();
+  if (now < strictAlertCooldownUntil) return;
+  strictAlertCooldownUntil = now + 2600;
+
+  const [sStr, aStr, wStr] = expectedKey.split(":");
+  const s = Number(sStr);
+  const a = Number(aStr);
+  const w = Number(wStr);
+  if (!s || !a || !w) return;
+
+  const mistakeId = `strict-${expectedKey}`;
+  const item: MistakeItem = {
+    id: mistakeId,
+    wordKey: expectedKey,
+    surah: s,
+    ayah: a,
+    word: w,
+    errorClass: "off_sequence",
+  };
+  mistakesById.set(mistakeId, item);
+  mistakesByWordKey.set(expectedKey, item);
+  if (activeSession && !activeSession.mistakes.some((m) => m.id === mistakeId)) {
+    activeSession.mistakes.push(item);
+  }
+  if (settings.showMistakes) {
+    recordWeakSpot(item);
+    revealedKeys.add(expectedKey);
+    activeWordKey = expectedKey;
+    renderWordStates();
+    playMistakeAlert();
+    showToast(`توقّف: أخطأت الموضع — أكمل من الكلمة المحددة (آية ${toArabicDigits(a)})`, true);
+  }
+}
+
 function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
   if (!repo || !currentPage) return;
 
+  const orderedKeysBefore = getOrderedWordKeysOnPage();
   const wordPage = repo.getPageForAyah(surah, ayah);
+
+  // Strict Sequence Guard: prevent jumping to a wrong ayah/page when reciter slips
+  if (settings.strictSequence) {
+    const expectedIdx =
+      strictLastReachedIdx >= 0
+        ? Math.min(orderedKeysBefore.length - 1, strictLastReachedIdx + 1)
+        : Math.max(0, orderedKeysBefore.findIndex((k) => !revealedKeys.has(k)));
+    const expectedKey = orderedKeysBefore[expectedIdx];
+
+    if (wordPage && wordPage !== currentPage.pageNumber) {
+      const isNaturalNextPage =
+        wordPage === currentPage.pageNumber + 1 &&
+        strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 4);
+      if (!isNaturalNextPage) {
+        if (expectedKey) flagStrictSequenceMistake(expectedKey);
+        return;
+      }
+    } else {
+      const candidateKey = `${surah}:${ayah}:${wordIndex}`;
+      const candidateIdx = orderedKeysBefore.indexOf(candidateKey);
+      if (candidateIdx !== -1 && strictLastReachedIdx >= 0) {
+        const jumpDelta = candidateIdx - strictLastReachedIdx;
+        if (jumpDelta < 0 || jumpDelta > 4) {
+          if (expectedKey) flagStrictSequenceMistake(expectedKey);
+          return;
+        }
+      }
+    }
+  }
+
   if (wordPage && wordPage !== currentPage.pageNumber) {
     if (testRange && (wordPage < testRange.from || wordPage > testRange.to)) return;
     renderPage(wordPage, false);
@@ -1482,7 +1571,14 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
   if (targetIdx !== -1) {
     for (let i = 0; i <= targetIdx; i++) {
       revealedKeys.add(orderedKeys[i]);
+      // Clear any live strict-guard highlight once the reciter passes that word cleanly
+      const strictId = `strict-${orderedKeys[i]}`;
+      if (mistakesById.has(strictId) && i < targetIdx) {
+        mistakesById.delete(strictId);
+        mistakesByWordKey.delete(orderedKeys[i]);
+      }
     }
+    strictLastReachedIdx = Math.max(strictLastReachedIdx, targetIdx);
     activeWordKey = targetKey;
     renderWordStates();
 
