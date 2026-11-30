@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="paper">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#1e4d3b" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="مصحف المراجعة التفاعلي بنظام 604 صفحة مع تتبع التلاوة دون إنترنت عبر محرك تلاوة"
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <title>مصحف المراجعة — تلاوة</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="top-bar">
+        <button id="btn-index" class="icon-btn" type="button" aria-label="الفهرس">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="4" y1="6" x2="20" y2="6" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="18" x2="20" y2="18" />
+          </svg>
+        </button>
+
+        <button id="btn-page-meta" class="page-meta-btn" type="button" title="الانتقال إلى صفحة أو سورة">
+          <span id="meta-surah" class="meta-surah">سورة الفاتحة</span>
+          <span id="meta-sub" class="meta-sub">صفحة 1 · الجزء 1</span>
+        </button>
+
+        <div class="top-actions">
+          <button id="btn-reviewed" class="icon-btn" type="button" aria-label="تمييز الصفحة كمراجعة" title="تمييز الصفحة كمراجعة">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 6L9 17l-5-5" />
+            </svg>
+          </button>
+          <button id="btn-settings" class="icon-btn" type="button" aria-label="الإعدادات" title="الإعدادات">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+              />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="status-strip">
+        <div class="status-left">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-text" class="status-text">جاهز للمراجعة</span>
+        </div>
+        <div class="status-right">
+          <span id="progress-counter" class="progress-counter">0 / 0 كلمة</span>
+          <span id="mistake-badge" class="mistake-badge hidden">0 أخطاء</span>
+        </div>
+      </div>
+
+      <div class="progress-line"><div id="progress-fill"></div></div>
+
+      <div id="download-banner" class="download-banner hidden">
+        <div class="download-row">
+          <span id="download-label">جاري التحميل...</span>
+          <span id="download-pct">0%</span>
+        </div>
+        <div class="download-track">
+          <div id="download-fill" class="download-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+      <main id="mushaf-stage" class="mushaf-stage">
+        <article id="mushaf-page" class="mushaf-page">
+          <div class="mushaf-page-frame">
+            <div class="mushaf-running-header">
+              <span id="page-top-surah">سورة الفاتحة</span>
+              <span id="page-top-juz">الجزء ١</span>
+            </div>
+
+            <div id="mushaf-content" class="mushaf-content">
+              <div class="loading-placeholder">جاري تجهيز المصحف...</div>
+            </div>
+
+            <footer class="mushaf-footer">
+              <button id="btn-prev-page" class="page-nav-btn" type="button" aria-label="الصفحة السابقة"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+              <span id="footer-page-num" class="footer-page-num">١</span>
+              <button id="btn-next-page" class="page-nav-btn" type="button" aria-label="الصفحة التالية"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+            </footer>
+          </div>
+        </article>
+      </main>
+
+      <nav class="bottom-dock" aria-label="أدوات المراجعة">
+        <button id="btn-reveal-word" class="dock-btn" type="button" title="إظهار الكلمة التالية">
+          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
+          <span class="dock-label">كلمة</span>
+        </button>
+
+        <button id="btn-reveal-ayah" class="dock-btn" type="button" title="إظهار الآية كاملة">
+          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg></span>
+          <span class="dock-label">الآية</span>
+        </button>
+
+        <button id="btn-mic" class="mic-btn" type="button" aria-label="بدء التلاوة">
+          <span id="mic-ring" class="mic-ring"></span>
+          <svg id="mic-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <rect x="9" y="2" width="6" height="12" rx="3" />
+            <path d="M5 10a7 7 0 0 0 14 0" />
+            <line x1="12" y1="17" x2="12" y2="21" />
+            <line x1="8" y1="21" x2="16" y2="21" />
+          </svg>
+        </button>
+
+        <button id="btn-toggle-mode" class="dock-btn" type="button" title="تبديل وضع الإخفاء">
+          <span id="mode-icon" class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
+          <span id="mode-label" class="dock-label">مخفي</span>
+        </button>
+
+        <button id="btn-reset-page" class="dock-btn" type="button" title="إعادة إخفاء الصفحة">
+          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>
+          <span class="dock-label">إعادة</span>
+        </button>
+      </nav>
+    </div>
+
+    <div id="modal-index" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="فهرس المصحف">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h2>فهرس المصحف</h2>
+          <button id="close-index" class="close-btn" type="button" aria-label="إغلاق">✕</button>
+        </div>
+
+        <div class="jump-bar">
+          <label for="input-page-jump">انتقال سريع لصفحة (1 - 604):</label>
+          <div class="jump-controls">
+            <input id="input-page-jump" type="number" min="1" max="604" inputmode="numeric" placeholder="رقم الصفحة" />
+            <button id="btn-page-jump" type="button" class="primary-small-btn">انتقال</button>
+          </div>
+        </div>
+
+        <div class="tabs-row">
+          <button class="tab-btn active" data-tab="surahs" type="button">السور (114)</button>
+          <button class="tab-btn" data-tab="juzs" type="button">الأجزاء (30)</button>
+          <button class="tab-btn" data-tab="reviewed" type="button">المُراجعة</button>
+        </div>
+
+        <div id="index-list" class="index-list"></div>
+      </div>
+    </div>
+
+    <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="الإعدادات">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h2>الإعدادات</h2>
+          <button id="close-settings" class="close-btn" type="button" aria-label="إغلاق">✕</button>
+        </div>
+
+        <div class="settings-body">
+          <div class="setting-group">
+            <label class="setting-title">المظهر</label>
+            <div class="segmented" id="theme-selector">
+              <button type="button" data-theme-val="paper" class="seg-btn active">ورقي دافئ</button>
+              <button type="button" data-theme-val="light" class="seg-btn">فاتح</button>
+              <button type="button" data-theme-val="dark" class="seg-btn">ليلي</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-title">وضع إخفاء الكلمات</label>
+            <div class="segmented" id="hide-mode-selector">
+              <button type="button" data-hide-val="all" class="seg-btn active">إخفاء الكل</button>
+              <button type="button" data-hide-val="first-word" class="seg-btn">أول كلمة فقط</button>
+              <button type="button" data-hide-val="none" class="seg-btn">إظهار الكل</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-title" for="font-size-range">حجم خط المصحف (<span id="font-size-val">24</span>)</label>
+            <input id="font-size-range" type="range" min="17" max="36" value="24" />
+          </div>
+
+          <div class="setting-group setting-toggle-row">
+            <div>
+              <div class="setting-title">تلوين أخطاء الحفظ تلقائياً</div>
+              <div class="setting-hint">تمييز الكلمة الخاطئة أو المحذوفة أثناء التلاوة</div>
+            </div>
+            <input id="toggle-mistakes" type="checkbox" checked />
+          </div>
+
+          <div class="setting-group setting-toggle-row">
+            <div>
+              <div class="setting-title">قفل التتبع على الصفحة الحالية فقط</div>
+              <div class="setting-hint">عطّله للانتقال التلقائي لأي آية أو صفحة تالية دون توقف</div>
+            </div>
+            <input id="toggle-lock-page" type="checkbox" />
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-title">حالة العمل دون إنترنت</div>
+            <div id="offline-status-box" class="offline-box">
+              جاري التحقق من الملفات المحفوظة...
+            </div>
+            <button id="btn-preload-model" type="button" class="secondary-full-btn">
+              تحميل وتجهيز نموذج التلاوة الآن
+            </button>
+          </div>
+
+          <div class="credits-note">
+            يعمل محرك التتبع الصوتي محلياً عبر
+            <a href="https://tilawa.dev/" target="_blank" rel="noopener">Tilawa</a>
+            (رخصة MIT)، وتخطيط صفحات المصحف عبر
+            <a href="https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/verses-by-page-number/" target="_blank" rel="noopener">Quran.com API</a>
+            و<a href="https://alquran.cloud/api" target="_blank" rel="noopener">AlQuran Cloud</a>.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

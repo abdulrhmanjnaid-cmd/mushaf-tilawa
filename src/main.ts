@@ -1,3 +1,7 @@
+import "@fontsource/amiri-quran/arabic-400.css";
+import "@fontsource/cairo/arabic-400.css";
+import "@fontsource/cairo/arabic-600.css";
+import "@fontsource/cairo/arabic-700.css";
 import "./styles.css";
 import {
   isQuranCached,
@@ -220,6 +224,8 @@ function updateProgressAndBadges(): void {
     if (el.dataset.key && revealedKeys.has(el.dataset.key)) revealed++;
   });
   elProgressCounter.textContent = `${toArabicDigits(revealed)} / ${toArabicDigits(total)} كلمة`;
+  const fill = document.getElementById("progress-fill");
+  if (fill) fill.style.width = `${total ? Math.round((revealed / total) * 100) : 0}%`;
 
   const mistakeCount = mistakesById.size;
   if (mistakeCount > 0 && settings.showMistakes) {
@@ -750,7 +756,15 @@ async function refreshOfflineStatus(): Promise<void> {
     }
   }
 
+  let layoutSaved = false;
+  try {
+    layoutSaved = !!(await caches.match("./data/layout.json"));
+  } catch {
+    layoutSaved = false;
+  }
+
   const lines = [
+    `توزيع الأسطر وخطوط المصحف: ${layoutSaved ? "✓ محفوظ للعمل دون إنترنت" : "✗ غير محفوظ بعد (افتح التطبيق مرة بإنترنت)"}`,
     `نص المصحف (604 صفحة): ${quranSaved ? "✓ محفوظ للعمل دون إنترنت" : "✗ غير محفوظ بعد"}`,
     `محرك التلاوة الصوتي: ${modelSaved ? "✓ محفوظ للعمل دون إنترنت" : "سيُحمّل تلقائياً عند أول تلاوة"}`,
   ];

@@ -227,6 +227,41 @@ function buildRepository(rawSurahs: RawSurah[], fromCache: boolean): QuranReposi
   };
 }
 
+async function fetchSurahs(): Promise<RawSurah[]> {
+  // 1) النسخة المضمّنة مع التطبيق (تعمل دون إنترنت)
+  try {
+    const res = await fetch("./data/quran.json");
+    if (res.ok) {
+      const list = (await res.json()) as RawSurah[];
+      if (Array.isArray(list) && list.length === 114) return list;
+    }
+  } catch {
+    // ننتقل للمصدر الاحتياطي
+  }
+  // 2) احتياطي: الجلب من الإنترنت
+  const response = await fetch(ALQURAN_CLOUD_URL);
+  if (!response.ok) {
+    throw new Error("تعذر تحميل نص المصحف. تأكد من اتصالك بالإنترنت في المرة الأولى.");
+  }
+  const json = (await response.json()) as RawQuranResponse;
+  if (!json?.data?.surahs || json.data.surahs.length !== 114) {
+    throw new Error("بيانات المصحف غير مكتملة. حاول إعادة تحميل الصفحة.");
+  }
+  return json.data.surahs;
+}
+
+let bundledLayout: Record<string, MushafLine[]> | null | undefined;
+async function loadBundledLayout(): Promise<Record<string, MushafLine[]> | null> {
+  if (bundledLayout !== undefined) return bundledLayout;
+  try {
+    const res = await fetch("./data/layout.json");
+    bundledLayout = res.ok ? ((await res.json()) as Record<string, MushafLine[]>) : null;
+  } catch {
+    bundledLayout = null;
+  }
+  return bundledLayout;
+}
+
 export async function loadQuranRepository(
   onProgress?: (label: string, fraction: number) => void
 ): Promise<QuranRepository> {
@@ -237,20 +272,11 @@ export async function loadQuranRepository(
   }
 
   onProgress?.("جاري تحميل نص المصحف الشريف (مرة واحدة فقط)...", 0.15);
-  const response = await fetch(ALQURAN_CLOUD_URL);
-  if (!response.ok) {
-    throw new Error("تعذر تحميل نص المصحف. تأكد من اتصالك بالإنترنت في المرة الأولى.");
-  }
-
+  const surahs = await fetchSurahs();
   onProgress?.("جاري تجهيز صفحات المصحف الـ 604...", 0.65);
-  const json = (await response.json()) as RawQuranResponse;
-  if (!json?.data?.surahs || json.data.surahs.length !== 114) {
-    throw new Error("بيانات المصحف غير مكتملة. حاول إعادة تحميل الصفحة.");
-  }
-
-  await idbPut(STORE_QURAN, QURAN_KEY, json.data.surahs);
+  await idbPut(STORE_QURAN, QURAN_KEY, surahs);
   onProgress?.("تم حفظ المصحف للعمل دون إنترنت", 1);
-  return buildRepository(json.data.surahs, false);
+  return buildRepository(surahs, false);
 }
 
 /**
@@ -261,6 +287,10 @@ export async function loadAuthenticPageLines(
   pageNumber: number,
   surahNames: Map<number, string>
 ): Promise<MushafLine[] | null> {
+  const bundled = await loadBundledLayout();
+  const fromBundle = bundled?.[String(pageNumber)];
+  if (fromBundle && fromBundle.length > 0) return fromBundle;
+
   const cached = await idbGet<MushafLine[]>(STORE_LINES, pageNumber);
   if (cached && cached.length > 0) {
     return cached;
