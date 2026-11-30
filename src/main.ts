@@ -328,11 +328,7 @@ function createWordElement(
   span.dataset.surah = String(surah);
   span.dataset.ayah = String(ayah);
   const displayRaw = trailingMark ? `${text} ${trailingMark}` : text;
-  // Fix KFGQPC UthmanicHafs.ttf v1 glyph mappings where U+06DF, U+06EB, U+06E3 are 13-contour dotted circles (class 1)
-  span.textContent = displayRaw
-    .replace(/\u06DF/g, "\u06E0")
-    .replace(/\u06EB/g, "\u06EC")
-    .replace(/\u06E3/g, "\u06DC");
+  span.textContent = displayRaw;
 
   span.addEventListener("click", () => {
     if (!revealedKeys.has(key)) {
@@ -585,7 +581,6 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
   if (wordPage && wordPage !== currentPage.pageNumber) {
     if (testRange && (wordPage < testRange.from || wordPage > testRange.to)) return;
     renderPage(wordPage, false);
-    showToast(`انتقل تلقائياً إلى صفحة ${toArabicDigits(wordPage)}`);
   }
 
   const targetKey = `${surah}:${ayah}:${wordIndex}`;
@@ -1187,25 +1182,7 @@ function bindEvents(): void {
   if (document.fonts?.ready) { void document.fonts.ready.then(() => fitMushafToScreen()); }
 }
 
-async function loadOptionalMushafFont(): Promise<void> {
-  for (const file of ["UthmanicHafs.woff2", "UthmanicHafs.ttf", "UthmanicHafs.otf"]) {
-    try {
-      const res = await fetch(`./fonts/${file}`);
-      if (!res.ok || (res.headers.get("content-type") ?? "").includes("text/html")) continue;
-      const face = new FontFace("MushafHafs", await res.arrayBuffer());
-      await face.load();
-      document.fonts.add(face);
-      document.documentElement.classList.add("hafs-font");
-      if (currentPage) requestAnimationFrame(() => requestAnimationFrame(() => fitMushafToScreen()));
-      return;
-    } catch {
-      // نجرّب الصيغة التالية
-    }
-  }
-}
-
 async function init(): Promise<void> {
-  void loadOptionalMushafFont();
   applyTheme(settings.theme);
   applyFontSize(settings.fontSize);
   applyHideMode(settings.hideMode, false);

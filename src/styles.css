@@ -414,7 +414,9 @@ body {
   justify-content: space-between;
   font-family: var(--font-quran);
   font-size: var(--mushaf-font-size);
-  line-height: 1.32;
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "mark" 1, "mkmk" 1;
+  text-rendering: optimizeLegibility;
+  line-height: 1.42;
   width: 100%;
   min-width: 0;
   gap: 0.05em;
@@ -516,10 +518,14 @@ body {
   margin-inline: 0.2em;
 }
 
-.large-mode .surah-banner,
+.large-mode .surah-banner {
+  display: flex;
+  margin: 12px 0;
+}
+
 .large-mode .basmala-line {
   display: block;
-  margin: 12px 0;
+  margin: 10px 0 14px;
 }
 
 .ayah-flow {
