@@ -904,3 +904,31 @@ input[type="range"] {
 .large-mode .word-token { margin-inline: .1em; line-height: 2.1; }
 .large-mode .ayah-number { margin-inline: .2em; }
 .large-mode .surah-banner, .large-mode .basmala-line { display: block; margin: 12px 0; }
+
+/* ===== v8: صفحة مسطّحة بأسلوب ترتيل + أزرار عائمة + إخفاء بالحبر ===== */
+.mushaf-stage { padding: 0 4px calc(env(safe-area-inset-bottom, 0px) + 66px); }
+.mushaf-page { background: transparent; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
+.mushaf-page-frame { border: 0; background: transparent; box-shadow: none; padding: 2px 2px 0; }
+.mushaf-footer { display: none; }
+
+.hafs-font .word-token, .hafs-font .basmala-line, .hafs-font .surah-banner { font-family: "MushafHafs", var(--font-quran); }
+
+/* علامة نهاية الآية كحلقة مزخرفة */
+.ayah-number { display: inline-flex; align-items: center; justify-content: center; width: 1.7em; height: 1.7em; margin-inline: .22em; font-size: .6em; line-height: 1; border-radius: 50%; color: var(--gold); box-shadow: inset 0 0 0 1.5px var(--gold), 0 0 0 2.5px var(--bg-surface), 0 0 0 3.5px color-mix(in srgb, var(--gold) 50%, transparent); vertical-align: middle; }
+
+/* الكلمة المخفية: أثر حبر ناعم بنفس عرض الكلمة (لا تتغير الأسطر عند الكشف) */
+.word-token { transition: color .3s ease, text-shadow .3s ease, background-color .25s ease; }
+.word-token.hidden-word { color: transparent; background: none; border: 0; border-radius: 0; min-width: 0; user-select: none;
+  text-shadow: 0 0 9px color-mix(in srgb, var(--fg-text) 60%, transparent);
+  box-shadow: inset 0 -.1em 0 color-mix(in srgb, var(--fg-text) 14%, transparent); }
+.word-token.revealed { text-shadow: none; }
+.word-token.active-word { border: 0; border-radius: .45em; background: color-mix(in srgb, var(--accent) 15%, transparent); box-shadow: none; }
+.word-token.active-word.hidden-word { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* أزرار عائمة: الميكروفون يميناً والأدوات يساراً */
+.bottom-dock { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 12px calc(env(safe-area-inset-bottom, 0px) + 10px); background: none; border: 0; box-shadow: none; border-radius: 0; display: flex; flex-direction: row; align-items: flex-end; justify-content: flex-start; gap: 8px; pointer-events: none; z-index: 20; }
+.bottom-dock > * { pointer-events: auto; }
+.dock-btn { flex: 0 0 auto; width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--bg-surface); color: var(--fg-text); border: 1px solid var(--border); box-shadow: 0 3px 10px rgba(0,0,0,.16); }
+.dock-btn:active { background: var(--accent-soft); }
+.dock-label { display: none; }
+.mic-btn { order: -1; margin: 0; margin-inline-end: auto; width: 60px; height: 60px; border: 0; }

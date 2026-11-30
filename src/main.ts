@@ -277,7 +277,7 @@ function createWordElement(
   trailingMark?: string
 ): HTMLSpanElement {
   const span = document.createElement("span");
-  span.className = "word-token";
+  span.className = revealedKeys.has(key) ? "word-token revealed" : "word-token hidden-word";
   span.dataset.key = key;
   span.dataset.surah = String(surah);
   span.dataset.ayah = String(ayah);
@@ -334,7 +334,7 @@ function renderLinesDom(lines: MushafLine[], pageNumber: number): DocumentFragme
       } else if (item.kind === "ayah-end" && item.ayahNumber) {
         const ayahEnd = document.createElement("span");
         ayahEnd.className = "ayah-number";
-        ayahEnd.textContent = `﴿${toArabicDigits(item.ayahNumber)}﴾`;
+        ayahEnd.textContent = toArabicDigits(item.ayahNumber);
         row.appendChild(ayahEnd);
       }
     }
@@ -427,7 +427,7 @@ function fitMushafToScreen(): void {
   // Binary search the largest font size (between 11px and user's max fontSize)
   // where all 15 lines fit both horizontally AND vertically without scrolling.
   let lo = 11;
-  let hi = Math.max(14, settings.fontSize);
+  let hi = 64;
   let best = lo;
 
   for (let iter = 0; iter < 10; iter++) {
@@ -1085,7 +1085,25 @@ function bindEvents(): void {
   if (document.fonts?.ready) { void document.fonts.ready.then(() => fitMushafToScreen()); }
 }
 
+async function loadOptionalMushafFont(): Promise<void> {
+  for (const file of ["UthmanicHafs.woff2", "UthmanicHafs.ttf", "UthmanicHafs.otf"]) {
+    try {
+      const res = await fetch(`./fonts/${file}`);
+      if (!res.ok || (res.headers.get("content-type") ?? "").includes("text/html")) continue;
+      const face = new FontFace("MushafHafs", await res.arrayBuffer());
+      await face.load();
+      document.fonts.add(face);
+      document.documentElement.classList.add("hafs-font");
+      if (currentPage) fitMushafToScreen();
+      return;
+    } catch {
+      // نجرّب الصيغة التالية
+    }
+  }
+}
+
 async function init(): Promise<void> {
+  void loadOptionalMushafFont();
   applyTheme(settings.theme);
   applyFontSize(settings.fontSize);
   applyHideMode(settings.hideMode, false);
