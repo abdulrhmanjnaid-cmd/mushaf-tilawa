@@ -120,7 +120,9 @@ export class TilawaController {
   async start(
     page: MushafPageData,
     lockToPage: boolean,
-    callbacks: RecitationCallbacks
+    callbacks: RecitationCallbacks,
+    strictSequence = false,
+    startSurahOverride?: number
   ): Promise<void> {
     if (this.active) {
       await this.stop();
@@ -139,10 +141,14 @@ export class TilawaController {
       const tilawa = await this.ensureLoaded(callbacks.onProgress);
 
       let session: TilawaSession;
-      if (lockToPage && page.surahs.length === 1 && page.ayahs.length > 0) {
-        const surah = page.surahs[0].number;
-        const fromAyah = page.ayahs[0].ayah;
-        const toAyah = page.ayahs[page.ayahs.length - 1].ayah;
+      const useMemorization = (lockToPage || strictSequence) && page.ayahs.length > 0;
+      if (useMemorization) {
+        const targetSurah = startSurahOverride ?? page.ayahs[0].surah;
+        const surahAyahs = page.ayahs.filter((a) => a.surah === targetSurah);
+        const activeAyahs = surahAyahs.length > 0 ? surahAyahs : page.ayahs;
+        const surah = activeAyahs[0].surah;
+        const fromAyah = activeAyahs[0].ayah;
+        const toAyah = activeAyahs[activeAyahs.length - 1].ayah;
         session = tilawa.startMemorization(
           { surah, fromAyah, toAyah },
           { confirm: { after: "next-word" } }

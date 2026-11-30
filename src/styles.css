@@ -2377,3 +2377,98 @@ input[type="range"]::-moz-range-thumb {
   width: 17px;
   height: 17px;
 }
+
+/* ===== v21 Polish: Edge-Screen Visible Spine Shadow & Directional Page Number ===== */
+.mushaf-page::before {
+  width: 46px;
+}
+
+.mushaf-page.page-odd {
+  border-left: 3px solid color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.mushaf-page.page-even {
+  border-right: 3px solid color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.mushaf-page.page-odd::before {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    rgba(72, 48, 16, 0.28) 0%,
+    rgba(72, 48, 16, 0.14) 36%,
+    rgba(72, 48, 16, 0.04) 70%,
+    transparent 100%
+  );
+}
+
+.mushaf-page.page-even::before {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    rgba(72, 48, 16, 0.28) 0%,
+    rgba(72, 48, 16, 0.14) 36%,
+    rgba(72, 48, 16, 0.04) 70%,
+    transparent 100%
+  );
+}
+
+[data-theme="light"] .mushaf-page.page-odd::before {
+  background: linear-gradient(
+    to right,
+    rgba(15, 23, 42, 0.2) 0%,
+    rgba(15, 23, 42, 0.09) 36%,
+    rgba(15, 23, 42, 0.025) 70%,
+    transparent 100%
+  );
+}
+
+[data-theme="light"] .mushaf-page.page-even::before {
+  background: linear-gradient(
+    to left,
+    rgba(15, 23, 42, 0.2) 0%,
+    rgba(15, 23, 42, 0.09) 36%,
+    rgba(15, 23, 42, 0.025) 70%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .mushaf-page.page-odd::before {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.42) 38%,
+    rgba(0, 0, 0, 0.12) 72%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .mushaf-page.page-even::before {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.42) 38%,
+    rgba(0, 0, 0, 0.12) 72%,
+    transparent 100%
+  );
+}
+
+/* Directional Mushaf Footer (Odd = Right, Even = Left) */
+.mushaf-footer {
+  padding: 4px 10px 2px;
+}
+
+.mushaf-page.page-odd .mushaf-footer {
+  justify-content: flex-start;
+}
+
+.mushaf-page.page-even .mushaf-footer {
+  justify-content: flex-end;
+}
+
+.footer-page-num {
+  background: var(--bg-pill);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  padding: 3px 12px;
+  font-size: 13px;
+}

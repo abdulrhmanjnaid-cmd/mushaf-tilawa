@@ -298,8 +298,6 @@ const elScrubberPreview = $<HTMLSpanElement>("scrubber-preview");
 const elScrubberRange = $<HTMLInputElement>("scrubber-range");
 const elCloseScrubber = $<HTMLButtonElement>("close-scrubber");
 const elMicWaveBars = Array.from(document.querySelectorAll<HTMLSpanElement>("#mic-wave .wave-bar"));
-const elBtnPrevPage = $<HTMLButtonElement>("btn-prev-page");
-const elBtnNextPage = $<HTMLButtonElement>("btn-next-page");
 const elBtnReviewed = $<HTMLButtonElement>("btn-reviewed");
 
 const elBtnRevealWord = $<HTMLButtonElement>("btn-reveal-word");
@@ -1045,6 +1043,9 @@ async function importBackupJson(file: File): Promise<void> {
         ? "تم تفعيل التتبع الصارم — لن يقفز المصحف لآية أخرى عند الخطأ"
         : "تم إيقاف التتبع الصارم"
     );
+    if (tilawa.isListening) {
+      void startListeningSession();
+    }
   });
 
   elToggleLockPage.checked = settings.lockToCurrentPage;
@@ -1422,8 +1423,6 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   elFooterPageNum.textContent = toArabicDigits(safePage);
   elMushafPage.classList.toggle("page-odd", safePage % 2 === 1);
   elMushafPage.classList.toggle("page-even", safePage % 2 === 0);
-  elBtnPrevPage.disabled = safePage <= (testRange?.from ?? 1);
-  elBtnNextPage.disabled = safePage >= (testRange?.to ?? 604);
 
   elMushafContent.innerHTML = "";
   if (data.lines && data.lines.length > 0) {
@@ -1525,7 +1524,7 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
   const orderedKeysBefore = getOrderedWordKeysOnPage();
   const wordPage = repo.getPageForAyah(surah, ayah);
 
-  // Strict Sequence Guard: prevent jumping to a wrong ayah/page when reciter slips
+  // Strict Sequence Guard: enforce sequential word/ayah order and block jumping on mistakes
   if (settings.strictSequence) {
     const expectedIdx =
       strictLastReachedIdx >= 0
@@ -1536,7 +1535,7 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
     if (wordPage && wordPage !== currentPage.pageNumber) {
       const isNaturalNextPage =
         wordPage === currentPage.pageNumber + 1 &&
-        strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 4);
+        strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 3);
       if (!isNaturalNextPage) {
         if (expectedKey) flagStrictSequenceMistake(expectedKey);
         return;
@@ -1544,9 +1543,19 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
     } else {
       const candidateKey = `${surah}:${ayah}:${wordIndex}`;
       const candidateIdx = orderedKeysBefore.indexOf(candidateKey);
-      if (candidateIdx !== -1 && strictLastReachedIdx >= 0) {
+      if (candidateIdx === -1) {
+        if (expectedKey) flagStrictSequenceMistake(expectedKey);
+        return;
+      }
+      if (strictLastReachedIdx === -1) {
+        // On a fresh page, require starting near the expected word (within first 3 words)
+        if (Math.abs(candidateIdx - expectedIdx) > 2) {
+          if (expectedKey) flagStrictSequenceMistake(expectedKey);
+          return;
+        }
+      } else {
         const jumpDelta = candidateIdx - strictLastReachedIdx;
-        if (jumpDelta < 0 || jumpDelta > 4) {
+        if (jumpDelta < 0 || jumpDelta > 2) {
           if (expectedKey) flagStrictSequenceMistake(expectedKey);
           return;
         }
@@ -1795,6 +1804,15 @@ async function startListeningSession(): Promise<void> {
     };
   }
 
+  const activeSurahForStrict = (() => {
+    const firstHiddenKey = getOrderedWordKeysOnPage().find((k) => !revealedKeys.has(k));
+    if (firstHiddenKey) {
+      const sNum = Number(firstHiddenKey.split(":")[0]);
+      if (sNum > 0) return sNum;
+    }
+    return currentPage.ayahs[0]?.surah;
+  })();
+
   await tilawa.start(currentPage, settings.lockToCurrentPage, {
     onProgress: (p) => {
       const stageNames: Record<string, string> = {
@@ -1868,7 +1886,7 @@ async function startListeningSession(): Promise<void> {
       setStatus("تعذّر التشغيل", "warn");
       showToast(msg, true);
     },
-  });
+  }, settings.strictSequence, activeSurahForStrict);
 
   setDownloadProgress(false);
   if (tilawa.isListening) {
@@ -2352,17 +2370,7 @@ function bindEvents(): void {
     applyHideMode(next, true);
   });
 
-  elBtnPrevPage.addEventListener("click", () => {
-    if (currentPage && currentPage.pageNumber > 1) {
-      void navigateToPage(currentPage.pageNumber - 1);
-    }
-  });
 
-  elBtnNextPage.addEventListener("click", () => {
-    if (currentPage && currentPage.pageNumber < 604) {
-      void navigateToPage(currentPage.pageNumber + 1);
-    }
-  });
 
   elBtnReviewed.addEventListener("click", () => {
     if (!currentPage) return;
