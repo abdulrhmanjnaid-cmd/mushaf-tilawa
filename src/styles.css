@@ -106,6 +106,7 @@ body {
   margin: 0 auto;
   background: var(--bg-surface);
   overflow: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 /* ===== Tarteel-Style Airy Top Bar ===== */
@@ -164,8 +165,8 @@ body {
   background: var(--bg-pill);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 4px 10px 4px 6px;
-  min-height: 40px;
+  padding: 5px 10px 5px 6px;
+  min-height: 44px;
 }
 
 .page-meta-btn {
@@ -177,21 +178,24 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
   cursor: pointer;
   padding: 0;
   text-align: right;
 }
 
 .meta-surah {
-  font-family: var(--font-quran);
-  font-size: 15px;
+  font-family: var(--font-ui);
+  font-size: 13.5px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.45;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
   color: var(--fg-text);
+  padding-bottom: 1px;
 }
 
 .meta-sub {
@@ -328,7 +332,7 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 92px);
+  padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 86px);
   background: var(--bg-surface);
 }
 
@@ -352,7 +356,7 @@ body {
   min-width: 0;
   width: 100%;
   max-width: 100%;
-  padding: 6px 12px 4px;
+  padding: 4px 9px 2px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -423,10 +427,10 @@ body {
   justify-content: space-between;
   font-family: var(--font-quran);
   font-size: var(--mushaf-font-size);
-  line-height: 1.48;
+  line-height: 1.32;
   width: 100%;
   min-width: 0;
-  gap: 0.1em;
+  gap: 0.05em;
 }
 
 .mushaf-line-centered {
@@ -443,17 +447,44 @@ body {
 }
 
 .surah-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   text-align: center;
   font-family: var(--font-quran);
-  font-size: clamp(14px, calc(var(--mushaf-font-size) * 0.9), 20px);
-  line-height: 1.4;
-  padding: 3px 12px;
-  margin: 2px 0;
-  border-top: 1px solid var(--gold);
-  border-bottom: 1px solid var(--gold);
-  background: linear-gradient(90deg, transparent, var(--accent-soft) 18%, var(--accent-soft) 82%, transparent);
+  font-size: clamp(14px, calc(var(--mushaf-font-size) * 0.92), 21px);
+  font-weight: 700;
+  line-height: 1.45;
+  padding: 3px 16px;
+  margin: 3px 4px;
+  border-top: 1.5px solid color-mix(in srgb, var(--gold) 75%, transparent);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--gold) 75%, transparent);
+  box-shadow:
+    inset 0 2px 0 var(--bg-surface),
+    inset 0 3px 0 color-mix(in srgb, var(--gold) 35%, transparent),
+    inset 0 -2px 0 var(--bg-surface),
+    inset 0 -3px 0 color-mix(in srgb, var(--gold) 35%, transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--gold) 10%, transparent) 16%,
+    color-mix(in srgb, var(--gold) 16%, transparent) 50%,
+    color-mix(in srgb, var(--gold) 10%, transparent) 84%,
+    transparent
+  );
   color: var(--fg-text);
   flex-shrink: 0;
+}
+
+.surah-banner::before,
+.surah-banner::after {
+  content: "❖";
+  font-family: var(--font-ui);
+  font-size: 0.62em;
+  color: var(--gold);
+  opacity: 0.85;
 }
 
 .basmala-line {
@@ -514,8 +545,8 @@ body {
 /* Word Tokens & Tarteel-Style Ink Blur Hide */
 .word-token {
   display: inline-block;
-  padding: 0 2px;
-  line-height: 1.38;
+  padding: 0 1px;
+  line-height: 1.28;
   border-radius: 5px;
   cursor: pointer;
   white-space: nowrap;
@@ -549,11 +580,12 @@ body {
 }
 
 .word-token.mistake-word {
-  background: var(--mistake-bg);
-  color: var(--fg-text);
+  background: color-mix(in srgb, var(--mistake-border) 13%, transparent);
+  color: var(--mistake-border);
+  border-radius: 6px;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--mistake-border) 55%, transparent);
   text-shadow: none;
-  text-decoration: underline wavy var(--mistake-border);
-  text-underline-offset: 5px;
+  text-decoration: none;
 }
 
 /* Refined Ornamental Ayah Medallion */
@@ -762,14 +794,23 @@ body {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(0, 0, 0, 0.46);
-  backdrop-filter: blur(2px);
+  background: rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0px);
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  opacity: 0;
+  transition: opacity 0.24s ease, background-color 0.24s ease, backdrop-filter 0.24s ease;
+}
+
+.modal-backdrop.is-open {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.46);
+  backdrop-filter: blur(3px);
 }
 
 .modal-sheet {
+  position: relative;
   width: 100%;
   max-width: 600px;
   max-height: 85dvh;
@@ -781,6 +822,24 @@ body {
   overflow: hidden;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.22);
+  transform: translateY(100%);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.modal-backdrop.is-open .modal-sheet {
+  transform: translateY(0);
+}
+
+.modal-sheet::before {
+  content: "";
+  display: block;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-muted) 32%, transparent);
+  margin: 8px auto 0;
+  flex-shrink: 0;
 }
 
 .modal-header {
@@ -1041,4 +1100,101 @@ input[type="range"] {
 
 .credits-note a {
   color: var(--accent-deep);
+}
+
+
+/* ===== Smooth Page Turn & Micro-Interaction Animations ===== */
+.mushaf-page-frame {
+  will-change: transform, opacity;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mushaf-page-frame.is-swiping {
+  transition: none;
+}
+
+@keyframes pageEnterNext {
+  from {
+    opacity: 0.2;
+    transform: translateX(-26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageEnterPrev {
+  from {
+    opacity: 0.2;
+    transform: translateX(26px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pageEnterFade {
+  from {
+    opacity: 0.35;
+    transform: scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mushaf-page-frame.anim-next {
+  animation: pageEnterNext 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mushaf-page-frame.anim-prev {
+  animation: pageEnterPrev 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mushaf-page-frame.anim-fade {
+  animation: pageEnterFade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.toast:not(.hidden) {
+  animation: toastSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.index-row {
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.index-row:active {
+  background: var(--bg-pill);
+  transform: scale(0.99);
+}
+
+.seg-btn:active,
+.primary-small-btn:active,
+.secondary-full-btn:active,
+.close-btn:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

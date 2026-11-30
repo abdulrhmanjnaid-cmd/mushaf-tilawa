@@ -81,7 +81,43 @@ const elDownloadPct = $<HTMLSpanElement>("download-pct");
 const elDownloadFill = $<HTMLDivElement>("download-fill");
 const elToast = $<HTMLDivElement>("toast");
 const elMushafStage = $<HTMLElement>("mushaf-stage");
+const elPageFrame = document.querySelector<HTMLDivElement>(".mushaf-page-frame")!;
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
+
+const modalCloseTimers = new WeakMap<HTMLElement, number>();
+function openModal(modal: HTMLElement): void {
+  const prevTimer = modalCloseTimers.get(modal);
+  if (prevTimer !== undefined) {
+    window.clearTimeout(prevTimer);
+    modalCloseTimers.delete(modal);
+  }
+  modal.classList.remove("hidden");
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      modal.classList.add("is-open");
+    });
+  });
+}
+
+function closeModal(modal: HTMLElement): void {
+  modal.classList.remove("is-open");
+  const prevTimer = modalCloseTimers.get(modal);
+  if (prevTimer !== undefined) window.clearTimeout(prevTimer);
+  const t = window.setTimeout(() => {
+    modal.classList.add("hidden");
+    modalCloseTimers.delete(modal);
+  }, 260);
+  modalCloseTimers.set(modal, t);
+}
+
+function animatePageTurn(direction: "next" | "prev" | "fade"): void {
+  elPageFrame.classList.remove("anim-next", "anim-prev", "anim-fade");
+  // Force reflow so the animation replays cleanly even on rapid page flips
+  void elPageFrame.offsetWidth;
+  elPageFrame.classList.add(
+    direction === "next" ? "anim-next" : direction === "prev" ? "anim-prev" : "anim-fade"
+  );
+}
 const elPageTopSurah = $<HTMLSpanElement>("page-top-surah");
 const elPageTopJuz = $<HTMLSpanElement>("page-top-juz");
 const elFooterPageNum = $<HTMLSpanElement>("footer-page-num");
@@ -291,8 +327,11 @@ function createWordElement(
   span.dataset.surah = String(surah);
   span.dataset.ayah = String(ayah);
   const displayRaw = trailingMark ? `${text} ${trailingMark}` : text;
-  // U+06DF in KFGQPC UthmanicHafs.ttf is a wide ornamental glyph (class 1); U+06E0 is the proper zero-width small high zero
-  span.textContent = displayRaw.replace(/\u06DF/g, "\u06E0");
+  // Fix KFGQPC UthmanicHafs.ttf v1 glyph mappings where U+06DF, U+06EB, U+06E3 are 13-contour dotted circles (class 1)
+  span.textContent = displayRaw
+    .replace(/\u06DF/g, "\u06E0")
+    .replace(/\u06EB/g, "\u06EC")
+    .replace(/\u06E3/g, "\u06DC");
 
   span.addEventListener("click", () => {
     if (!revealedKeys.has(key)) {
@@ -428,18 +467,20 @@ function fitMushafToScreen(): void {
   }
   elMushafContent.classList.remove("scrollable-fallback");
 
-  const rect = elMushafContent.getBoundingClientRect();
-  const containerW = Math.floor(rect.width);
-  const containerH = Math.floor(rect.height);
+  const containerW = elMushafContent.clientWidth;
+  const containerH = elMushafContent.clientHeight;
   if (containerW <= 0 || containerH <= 0) return;
 
   const lines = Array.from(grid.querySelectorAll<HTMLElement>(".mushaf-line"));
   if (lines.length === 0) return;
 
-  // Binary search the largest font size where all 15 lines fit both horizontally AND vertically
-  // with zero horizontal clipping and zero bottom overlap.
-  let lo = 9.5;
-  let hi = 40;
+  // Temporarily release flex-grow so grid.scrollHeight measures true natural content height
+  // (previously flex:1 stretched grid to containerH, making scrollHeight <= containerH - 1 always false!)
+  const prevFlex = grid.style.flex;
+  grid.style.flex = "0 0 auto";
+
+  let lo = 12;
+  let hi = 38;
   let best = lo;
 
   for (let iter = 0; iter < 12; iter++) {
@@ -448,12 +489,12 @@ function fitMushafToScreen(): void {
 
     let fitsWidth = true;
     for (const line of lines) {
-      if (line.scrollWidth > containerW - 1) {
+      if (line.scrollWidth > containerW + 1) {
         fitsWidth = false;
         break;
       }
     }
-    const fitsHeight = grid.scrollHeight <= containerH - 1;
+    const fitsHeight = grid.scrollHeight <= containerH + 1;
 
     if (fitsWidth && fitsHeight) {
       best = mid;
@@ -463,8 +504,8 @@ function fitMushafToScreen(): void {
     }
   }
 
-  // Apply a tiny 0.25px breathing margin so diacritics never clip at screen edges
-  const finalSize = Math.max(9.5, best - 0.25);
+  grid.style.flex = prevFlex;
+  const finalSize = Math.max(12, best - 0.2);
   document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
 }
 
@@ -474,8 +515,18 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   const data = repo.pages.get(safePage);
   if (!data) return;
 
+  const prevPageNum = currentPage?.pageNumber ?? null;
   const myVersion = ++renderVersion;
   currentPage = data;
+  if (prevPageNum !== null && prevPageNum !== safePage) {
+    const dir =
+      Math.abs(safePage - prevPageNum) === 1
+        ? safePage > prevPageNum
+          ? "next"
+          : "prev"
+        : "fade";
+    animatePageTurn(dir);
+  }
   settings.lastPage = safePage;
   saveSettings(settings);
 
@@ -739,7 +790,7 @@ function renderIndexList(): void {
         <span class="index-side">ص ${toArabicDigits(s.startPage)}</span>
       `;
       btn.addEventListener("click", () => {
-        elModalIndex.classList.add("hidden");
+        closeModal(elModalIndex);
         void navigateToPage(s.startPage);
       });
       elIndexList.appendChild(btn);
@@ -755,7 +806,7 @@ function renderIndexList(): void {
         <span class="index-side">ص ${toArabicDigits(j.startPage)}</span>
       `;
       btn.addEventListener("click", () => {
-        elModalIndex.classList.add("hidden");
+        closeModal(elModalIndex);
         void navigateToPage(j.startPage);
       });
       elIndexList.appendChild(btn);
@@ -779,7 +830,7 @@ function renderIndexList(): void {
         <span class="index-side">فتح</span>
       `;
       btn.addEventListener("click", () => {
-        elModalIndex.classList.add("hidden");
+        closeModal(elModalIndex);
         void navigateToPage(p);
       });
       elIndexList.appendChild(btn);
@@ -821,6 +872,7 @@ async function refreshOfflineStatus(): Promise<void> {
 function setupSwipeNavigation(): void {
   let startX = 0;
   let startY = 0;
+  let isHorizontalSwipe = false;
 
   elMushafStage.addEventListener(
     "touchstart",
@@ -828,17 +880,47 @@ function setupSwipeNavigation(): void {
       if (e.touches.length !== 1) return;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
+      isHorizontalSwipe = false;
     },
     { passive: true }
   );
 
   elMushafStage.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!currentPage || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+      if (!isHorizontalSwipe && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        isHorizontalSwipe = true;
+        elPageFrame.classList.add("is-swiping");
+      }
+      if (isHorizontalSwipe) {
+        const damped = Math.max(-34, Math.min(34, dx * 0.28));
+        elPageFrame.style.transform = `translateX(${damped.toFixed(1)}px)`;
+      }
+    },
+    { passive: true }
+  );
+
+  const resetSwipeTransform = () => {
+    if (isHorizontalSwipe) {
+      elPageFrame.classList.remove("is-swiping");
+      elPageFrame.style.transform = "";
+      isHorizontalSwipe = false;
+    }
+  };
+
+  elMushafStage.addEventListener("touchcancel", resetSwipeTransform, { passive: true });
+
+  elMushafStage.addEventListener(
     "touchend",
     (e) => {
+      resetSwipeTransform();
       if (!currentPage || e.changedTouches.length !== 1) return;
       const dx = e.changedTouches[0].clientX - startX;
       const dy = e.changedTouches[0].clientY - startY;
-      if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
         if (dx > 0 && currentPage.pageNumber < 604) {
           void navigateToPage(currentPage.pageNumber + 1);
         } else if (dx < 0 && currentPage.pageNumber > 1) {
@@ -908,22 +990,22 @@ function bindEvents(): void {
   });
 
   const openIndex = () => {
-    elModalIndex.classList.remove("hidden");
+    openModal(elModalIndex);
     renderIndexList();
   };
   $<HTMLButtonElement>("btn-index").addEventListener("click", openIndex);
   $<HTMLButtonElement>("btn-page-meta").addEventListener("click", openIndex);
   $<HTMLButtonElement>("close-index").addEventListener("click", () => {
-    elModalIndex.classList.add("hidden");
+    closeModal(elModalIndex);
   });
   elModalIndex.addEventListener("click", (e) => {
-    if (e.target === elModalIndex) elModalIndex.classList.add("hidden");
+    if (e.target === elModalIndex) closeModal(elModalIndex);
   });
 
   $<HTMLButtonElement>("btn-page-jump").addEventListener("click", () => {
     const val = Number(elInputPageJump.value);
     if (val >= 1 && val <= 604) {
-      elModalIndex.classList.add("hidden");
+      closeModal(elModalIndex);
       elInputPageJump.value = "";
       void navigateToPage(val);
     } else {
@@ -941,14 +1023,14 @@ function bindEvents(): void {
   });
 
   $<HTMLButtonElement>("btn-settings").addEventListener("click", () => {
-    elModalSettings.classList.remove("hidden");
+    openModal(elModalSettings);
     void refreshOfflineStatus();
   });
   $<HTMLButtonElement>("close-settings").addEventListener("click", () => {
-    elModalSettings.classList.add("hidden");
+    closeModal(elModalSettings);
   });
   elModalSettings.addEventListener("click", (e) => {
-    if (e.target === elModalSettings) elModalSettings.classList.add("hidden");
+    if (e.target === elModalSettings) closeModal(elModalSettings);
   });
 
   // ===== تخطيط الصفحة =====
@@ -986,7 +1068,7 @@ function bindEvents(): void {
     elTestFrom.value = String(r[0]);
     elTestTo.value = String(r[1]);
   };
-  const closeTest = () => elModalTest.classList.add("hidden");
+  const closeTest = () => closeModal(elModalTest);
   elBtnTest.addEventListener("click", () => {
     const p = currentPage?.pageNumber ?? 1;
     elTestFrom.value = String(testRange?.from ?? p);
@@ -995,7 +1077,7 @@ function bindEvents(): void {
       ? `الاختبار يعمل الآن على الصفحات ${toArabicDigits(testRange.from)} – ${toArabicDigits(testRange.to)}`
       : "اختر النطاق ثم ابدأ. خارج وضع الاختبار يبقى التتبع الحر كما هو.";
     elTestStop.classList.toggle("hidden", !testRange);
-    elModalTest.classList.remove("hidden");
+    openModal(elModalTest);
   });
   $<HTMLButtonElement>("close-test").addEventListener("click", closeTest);
   elModalTest.addEventListener("click", (e) => {
