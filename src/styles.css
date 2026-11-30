@@ -371,7 +371,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .mushaf-content.scrollable-fallback {
@@ -398,7 +398,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 2px 0;
+  padding: 4px 0 8px;
 }
 
 .mushaf-opening-page {
@@ -416,7 +416,7 @@ body {
   font-size: var(--mushaf-font-size);
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "mark" 1, "mkmk" 1;
   text-rendering: optimizeLegibility;
-  line-height: 1.42;
+  line-height: 1.6;
   width: 100%;
   min-width: 0;
   gap: 0.05em;
@@ -541,7 +541,7 @@ body {
 .word-token {
   display: inline-block;
   padding: 0 1px;
-  line-height: 1.28;
+  line-height: 1.48;
   border-radius: 5px;
   cursor: pointer;
   white-space: nowrap;

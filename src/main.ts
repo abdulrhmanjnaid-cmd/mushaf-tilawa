@@ -41,7 +41,7 @@ function loadSettings(): AppSettings {
     return {
       theme: parsed.theme === "dark" || parsed.theme === "light" ? parsed.theme : "paper",
       hideMode:
-        parsed.hideMode === "first-word" || parsed.hideMode === "none" ? parsed.hideMode : "all",
+        parsed.hideMode === "none" ? "none" : "all",
       fontSize:
         typeof parsed.fontSize === "number" ? Math.min(36, Math.max(17, parsed.fontSize)) : 24,
       showMistakes: typeof parsed.showMistakes === "boolean" ? parsed.showMistakes : true,
@@ -163,6 +163,15 @@ let currentIndexTab: "surahs" | "juzs" | "reviewed" = "surahs";
 let toastTimer: number | null = null;
 let wakeLock: WakeLockSentinel | null = null;
 let renderVersion = 0;
+
+
+function cleanSurahNameUi(name: string): string {
+  return name
+    .replace(/\u0671/g, "\u0627")
+    .replace(/\u0640?\u0670/g, "\u0627")
+    .replace(/[\u06D6-\u06ED]/g, "")
+    .trim();
+}
 
 function showToast(msg: string, isError = false): void {
   elToast.textContent = msg;
@@ -491,7 +500,7 @@ function fitMushafToScreen(): void {
         break;
       }
     }
-    const fitsHeight = grid.scrollHeight <= containerH + 1;
+    const fitsHeight = grid.scrollHeight <= containerH - 6;
 
     if (fitsWidth && fitsHeight) {
       best = mid;
@@ -502,7 +511,7 @@ function fitMushafToScreen(): void {
   }
 
   grid.style.flex = prevFlex;
-  const finalSize = Math.max(12, best - 0.2);
+  const finalSize = Math.max(12, best - 0.4);
   document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
 }
 
@@ -531,7 +540,7 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
     resetPageRevealState();
   }
 
-  const shortName = (n: string) => (data.surahs.length > 1 ? n.replace(/^سُورَةُ\s+/, "") : n);
+  const shortName = (n: string) => cleanSurahNameUi(data.surahs.length > 1 ? n.replace(/^سُورَةُ\s+/, "") : n);
   const surahNames = data.surahs.map((s) => shortName(s.name)).join(" · ");
   elMetaSurah.textContent = surahNames || "المصحف الشريف";
   elMetaSub.textContent = `صفحة ${toArabicDigits(safePage)} | جزء ${toArabicDigits(data.juz)}`;
@@ -780,7 +789,7 @@ function renderIndexList(): void {
       btn.className = "index-row";
       btn.innerHTML = `
         <span class="index-num">${toArabicDigits(s.number)}</span>
-        <span class="index-main">${s.name}</span>
+        <span class="index-main">${cleanSurahNameUi(s.name)}</span>
         <span class="index-side">ص ${toArabicDigits(s.startPage)}</span>
       `;
       btn.addEventListener("click", () => {
@@ -796,7 +805,7 @@ function renderIndexList(): void {
       btn.className = "index-row";
       btn.innerHTML = `
         <span class="index-num">${toArabicDigits(j.number)}</span>
-        <span class="index-main">الجزء ${toArabicDigits(j.number)} (${j.firstSurahName})</span>
+        <span class="index-main">الجزء ${toArabicDigits(j.number)} (${cleanSurahNameUi(j.firstSurahName)})</span>
         <span class="index-side">ص ${toArabicDigits(j.startPage)}</span>
       `;
       btn.addEventListener("click", () => {
@@ -814,7 +823,7 @@ function renderIndexList(): void {
     }
     for (const p of reviewed) {
       const pageData = repo.pages.get(p);
-      const surahLabel = pageData?.surahs.map((s) => s.name).join(" · ") ?? "";
+      const surahLabel = pageData?.surahs.map((s) => cleanSurahNameUi(s.name)).join(" · ") ?? "";
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "index-row";
@@ -954,7 +963,7 @@ function bindEvents(): void {
   });
 
   elBtnToggleMode.addEventListener("click", () => {
-    const order: HideMode[] = ["all", "first-word", "none"];
+    const order: HideMode[] = ["all", "none"];
     const next = order[(order.indexOf(settings.hideMode) + 1) % order.length];
     applyHideMode(next, true);
   });
@@ -1041,13 +1050,6 @@ function bindEvents(): void {
   const elTestTo = $<HTMLInputElement>("test-to");
   const elTestInfo = $<HTMLDivElement>("test-info");
   const elTestStop = $<HTMLButtonElement>("btn-test-stop");
-  let testHide: HideMode = "all";
-  const setTestHide = (mode: HideMode) => {
-    testHide = mode;
-    document.querySelectorAll<HTMLButtonElement>("#test-hide-selector .seg-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.testHide === mode);
-    });
-  };
   const pagesWhere = (pred: (d: MushafPageData) => boolean): [number, number] | null => {
     if (!repo) return null;
     let lo = 0;
@@ -1080,9 +1082,6 @@ function bindEvents(): void {
   elModalTest.addEventListener("click", (e) => {
     if (e.target === elModalTest) closeTest();
   });
-  document.querySelectorAll<HTMLButtonElement>("#test-hide-selector .seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => setTestHide(btn.dataset.testHide === "first-word" ? "first-word" : "all"));
-  });
   $<HTMLButtonElement>("test-fill-page").addEventListener("click", () => {
     const p = currentPage?.pageNumber ?? 1;
     fillRange([p, p]);
@@ -1105,7 +1104,7 @@ function bindEvents(): void {
     if (from > to) [from, to] = [to, from];
     testRange = { from, to };
     testMistakes.clear();
-    applyHideMode(testHide, true);
+    applyHideMode("all", true);
     elBtnTest.classList.add("test-active");
     closeTest();
     void navigateToPage(from);
