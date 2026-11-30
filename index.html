@@ -34,6 +34,11 @@
         </button>
 
         <div class="top-actions">
+          <span id="mistake-badge" class="mistake-badge hidden">0</span>
+          <span id="status-dot" class="status-dot" title="جاهز"></span>
+          <button id="btn-test" class="icon-btn" type="button" aria-label="وضع الاختبار" title="وضع الاختبار">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
+          </button>
           <button id="btn-reviewed" class="icon-btn" type="button" aria-label="تمييز الصفحة كمراجعة" title="تمييز الصفحة كمراجعة">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M20 6L9 17l-5-5" />
@@ -50,18 +55,7 @@
         </div>
       </header>
 
-      <div class="status-strip">
-        <div class="status-left">
-          <span id="status-dot" class="status-dot"></span>
-          <span id="status-text" class="status-text">جاهز للمراجعة</span>
-        </div>
-        <div class="status-right">
-          <span id="progress-counter" class="progress-counter">0 / 0 كلمة</span>
-          <span id="mistake-badge" class="mistake-badge hidden">0 أخطاء</span>
-        </div>
-      </div>
-
-      <div class="progress-line"><div id="progress-fill"></div></div>
+      <div class="status-hidden" hidden><span id="status-text"></span><span id="progress-counter"></span></div>
 
       <div id="download-banner" class="download-banner hidden">
         <div class="download-row">
@@ -154,6 +148,40 @@
       </div>
     </div>
 
+    <div id="modal-test" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="وضع الاختبار">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h2>وضع الاختبار</h2>
+          <button id="close-test" class="close-btn" type="button" aria-label="إغلاق">✕</button>
+        </div>
+        <div class="settings-body">
+          <div id="test-info" class="setting-hint"></div>
+          <div class="setting-group">
+            <label class="setting-title">نطاق الاختبار (بالصفحات)</label>
+            <div class="jump-controls">
+              <input id="test-from" type="number" min="1" max="604" inputmode="numeric" placeholder="من صفحة" />
+              <input id="test-to" type="number" min="1" max="604" inputmode="numeric" placeholder="إلى صفحة" />
+            </div>
+            <div class="segmented" style="margin-top:8px">
+              <button type="button" id="test-fill-page" class="seg-btn">هذه الصفحة</button>
+              <button type="button" id="test-fill-surah" class="seg-btn">السورة</button>
+              <button type="button" id="test-fill-juz" class="seg-btn">الجزء</button>
+            </div>
+          </div>
+          <div class="setting-group">
+            <label class="setting-title">إخفاء الكلمات أثناء الاختبار</label>
+            <div class="segmented" id="test-hide-selector">
+              <button type="button" data-test-hide="all" class="seg-btn active">إخفاء الكل</button>
+              <button type="button" data-test-hide="first-word" class="seg-btn">أول كلمة فقط</button>
+            </div>
+            <div class="setting-hint">أثناء الاختبار لا ينتقل التتبع ولا التصفح خارج النطاق.</div>
+          </div>
+          <button id="btn-test-start" type="button" class="primary-small-btn" style="width:100%;padding:12px">ابدأ الاختبار</button>
+          <button id="btn-test-stop" type="button" class="secondary-full-btn hidden">إنهاء الاختبار</button>
+        </div>
+      </div>
+    </div>
+
     <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="الإعدادات">
       <div class="modal-sheet">
         <div class="modal-header">
@@ -181,8 +209,17 @@
           </div>
 
           <div class="setting-group">
+            <label class="setting-title">تخطيط الصفحة</label>
+            <div class="segmented" id="layout-selector">
+              <button type="button" data-layout-val="mushaf" class="seg-btn active">مصحف (١٥ سطراً)</button>
+              <button type="button" data-layout-val="large" class="seg-btn">قراءة مكبّرة</button>
+            </div>
+            <div class="setting-hint">المكبّرة: الكلمات أكبر والصفحة تُمرَّر عمودياً، دون تطابق مع أسطر المصحف.</div>
+          </div>
+
+          <div class="setting-group">
             <label class="setting-title" for="font-size-range">حجم خط المصحف (<span id="font-size-val">24</span>)</label>
-            <input id="font-size-range" type="range" min="17" max="36" value="24" />
+            <input id="font-size-range" type="range" min="17" max="46" value="24" />
           </div>
 
           <div class="setting-group setting-toggle-row">

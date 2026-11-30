@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   lockToCurrentPage: false,
   lastPage: 1,
   reviewedPages: [],
+  layout: "mushaf",
 };
 
 function loadSettings(): AppSettings {
@@ -51,6 +52,7 @@ function loadSettings(): AppSettings {
           ? parsed.lastPage
           : 1,
       reviewedPages: Array.isArray(parsed.reviewedPages) ? parsed.reviewedPages : [],
+      layout: parsed.layout === "large" ? "large" : "mushaf",
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -100,6 +102,10 @@ const elIndexList = $<HTMLDivElement>("index-list");
 const elInputPageJump = $<HTMLInputElement>("input-page-jump");
 
 const elModalSettings = $<HTMLDivElement>("modal-settings");
+const elModalTest = $<HTMLDivElement>("modal-test");
+const elBtnTest = $<HTMLButtonElement>("btn-test");
+let testRange: { from: number; to: number } | null = null;
+const testMistakes = new Set<string>();
 const elFontSizeRange = $<HTMLInputElement>("font-size-range");
 const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
@@ -145,6 +151,7 @@ function setDownloadProgress(visible: boolean, label = "", fraction = 0): void {
 
 function setStatus(text: string, dotClass: "" | "listening" | "locked" | "warn" = ""): void {
   elStatusText.textContent = text;
+  elStatusDot.title = text;
   elStatusDot.className = `status-dot ${dotClass}`.trim();
 }
 
@@ -386,7 +393,23 @@ function renderFallbackFlowDom(data: MushafPageData): DocumentFragment {
 }
 
 
+function applyLayout(layout: "mushaf" | "large"): void {
+  settings.layout = layout;
+  document.querySelectorAll<HTMLButtonElement>("#layout-selector .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.layoutVal === layout);
+  });
+  saveSettings(settings);
+  if (currentPage) fitMushafToScreen();
+}
+
 function fitMushafToScreen(): void {
+  const large = settings.layout === "large";
+  elMushafContent.classList.toggle("large-mode", large);
+  if (large) {
+    elMushafContent.classList.remove("scrollable-fallback");
+    document.documentElement.style.setProperty("--mushaf-font-size", `${settings.fontSize}px`);
+    return;
+  }
   const grid = elMushafContent.querySelector<HTMLElement>(".mushaf-lines-grid");
   if (!grid) {
     elMushafContent.classList.add("scrollable-fallback");
@@ -446,14 +469,15 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
     resetPageRevealState();
   }
 
-  const surahNames = data.surahs.map((s) => s.name).join(" · ");
+  const shortName = (n: string) => (data.surahs.length > 1 ? n.replace(/^سُورَةُ\s+/, "") : n);
+  const surahNames = data.surahs.map((s) => shortName(s.name)).join(" · ");
   elMetaSurah.textContent = surahNames || "المصحف الشريف";
-  elMetaSub.textContent = `صفحة ${toArabicDigits(safePage)} · الجزء ${toArabicDigits(data.juz)}`;
+  elMetaSub.textContent = `ص ${toArabicDigits(safePage)} · جزء ${toArabicDigits(data.juz)}`;
   elPageTopSurah.textContent = data.surahs[0]?.name ?? "";
   elPageTopJuz.textContent = `الجزء ${toArabicDigits(data.juz)}`;
   elFooterPageNum.textContent = toArabicDigits(safePage);
-  elBtnPrevPage.disabled = safePage <= 1;
-  elBtnNextPage.disabled = safePage >= 604;
+  elBtnPrevPage.disabled = safePage <= (testRange?.from ?? 1);
+  elBtnNextPage.disabled = safePage >= (testRange?.to ?? 604);
 
   elMushafContent.innerHTML = "";
   if (data.lines && data.lines.length > 0) {
@@ -495,6 +519,7 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
   // or continues smoothly past the end of the current page!
   const wordPage = repo.getPageForAyah(surah, ayah);
   if (wordPage && wordPage !== currentPage.pageNumber) {
+    if (testRange && (wordPage < testRange.from || wordPage > testRange.to)) return;
     renderPage(wordPage, false);
     showToast(`انتقل تلقائياً إلى صفحة ${toArabicDigits(wordPage)}`);
   }
@@ -620,6 +645,7 @@ async function startListeningSession(): Promise<void> {
     },
     onMistakeConfirmed: (mistake) => {
       mistakesById.set(mistake.id, mistake);
+      if (testRange) testMistakes.add(mistake.id);
       mistakesByWordKey.set(mistake.wordKey, mistake);
       if (settings.showMistakes) {
         revealedKeys.add(mistake.wordKey);
@@ -668,6 +694,10 @@ async function toggleListening(): Promise<void> {
 }
 
 async function navigateToPage(pageNum: number): Promise<void> {
+  if (testRange && (pageNum < testRange.from || pageNum > testRange.to)) {
+    showToast("خارج نطاق الاختبار", true);
+    return;
+  }
   const wasListening = tilawa.isListening;
   const wasLockedMode = tilawa.mode === "memorization";
 
@@ -905,6 +935,95 @@ function bindEvents(): void {
   });
   elModalSettings.addEventListener("click", (e) => {
     if (e.target === elModalSettings) elModalSettings.classList.add("hidden");
+  });
+
+  // ===== تخطيط الصفحة =====
+  document.querySelectorAll<HTMLButtonElement>("#layout-selector .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => applyLayout(btn.dataset.layoutVal === "large" ? "large" : "mushaf"));
+  });
+  applyLayout(settings.layout);
+
+  // ===== وضع الاختبار =====
+  const elTestFrom = $<HTMLInputElement>("test-from");
+  const elTestTo = $<HTMLInputElement>("test-to");
+  const elTestInfo = $<HTMLDivElement>("test-info");
+  const elTestStop = $<HTMLButtonElement>("btn-test-stop");
+  let testHide: HideMode = "all";
+  const setTestHide = (mode: HideMode) => {
+    testHide = mode;
+    document.querySelectorAll<HTMLButtonElement>("#test-hide-selector .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.testHide === mode);
+    });
+  };
+  const pagesWhere = (pred: (d: MushafPageData) => boolean): [number, number] | null => {
+    if (!repo) return null;
+    let lo = 0;
+    let hi = 0;
+    repo.pages.forEach((d, n) => {
+      if (pred(d)) {
+        lo = lo ? Math.min(lo, n) : n;
+        hi = Math.max(hi, n);
+      }
+    });
+    return lo ? [lo, hi] : null;
+  };
+  const fillRange = (r: [number, number] | null) => {
+    if (!r) return;
+    elTestFrom.value = String(r[0]);
+    elTestTo.value = String(r[1]);
+  };
+  const closeTest = () => elModalTest.classList.add("hidden");
+  elBtnTest.addEventListener("click", () => {
+    const p = currentPage?.pageNumber ?? 1;
+    elTestFrom.value = String(testRange?.from ?? p);
+    elTestTo.value = String(testRange?.to ?? p);
+    elTestInfo.textContent = testRange
+      ? `الاختبار يعمل الآن على الصفحات ${toArabicDigits(testRange.from)} – ${toArabicDigits(testRange.to)}`
+      : "اختر النطاق ثم ابدأ. خارج وضع الاختبار يبقى التتبع الحر كما هو.";
+    elTestStop.classList.toggle("hidden", !testRange);
+    elModalTest.classList.remove("hidden");
+  });
+  $<HTMLButtonElement>("close-test").addEventListener("click", closeTest);
+  elModalTest.addEventListener("click", (e) => {
+    if (e.target === elModalTest) closeTest();
+  });
+  document.querySelectorAll<HTMLButtonElement>("#test-hide-selector .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setTestHide(btn.dataset.testHide === "first-word" ? "first-word" : "all"));
+  });
+  $<HTMLButtonElement>("test-fill-page").addEventListener("click", () => {
+    const p = currentPage?.pageNumber ?? 1;
+    fillRange([p, p]);
+  });
+  $<HTMLButtonElement>("test-fill-surah").addEventListener("click", () => {
+    const name = currentPage?.surahs[0]?.name;
+    fillRange(pagesWhere((d) => d.surahs.some((s) => s.name === name)));
+  });
+  $<HTMLButtonElement>("test-fill-juz").addEventListener("click", () => {
+    const juz = currentPage?.juz;
+    fillRange(pagesWhere((d) => d.juz === juz));
+  });
+  $<HTMLButtonElement>("btn-test-start").addEventListener("click", () => {
+    let from = Number(elTestFrom.value);
+    let to = Number(elTestTo.value);
+    if (!(from >= 1 && from <= 604 && to >= 1 && to <= 604)) {
+      showToast("أدخل أرقام صفحات بين 1 و 604", true);
+      return;
+    }
+    if (from > to) [from, to] = [to, from];
+    testRange = { from, to };
+    testMistakes.clear();
+    applyHideMode(testHide, true);
+    elBtnTest.classList.add("test-active");
+    closeTest();
+    void navigateToPage(from);
+    showToast(`بدأ الاختبار: الصفحات ${toArabicDigits(from)} – ${toArabicDigits(to)}`);
+  });
+  elTestStop.addEventListener("click", () => {
+    testRange = null;
+    elBtnTest.classList.remove("test-active");
+    closeTest();
+    showToast(`انتهى الاختبار — ${toArabicDigits(testMistakes.size)} ملاحظة`);
+    if (currentPage) void navigateToPage(currentPage.pageNumber);
   });
 
   document.querySelectorAll<HTMLButtonElement>("#theme-selector .seg-btn").forEach((btn) => {

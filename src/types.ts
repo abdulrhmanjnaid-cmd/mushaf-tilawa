@@ -73,4 +73,5 @@ export interface AppSettings {
   lockToCurrentPage: boolean;
   lastPage: number;
   reviewedPages: number[];
+  layout: "mushaf" | "large";
 }
