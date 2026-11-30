@@ -18,7 +18,7 @@ import type { MistakeItem, ModelTier, MushafPageData } from "./types";
 export interface RecitationCallbacks {
   onProgress: (p: LoadProgress) => void;
   onTrackerState: (state: TrackerState) => void;
-  onWordReached: (word: WordRef) => void;
+  onWordReached: (word: WordRef, observedWord?: WordRef) => void;
   onMistakeConfirmed: (mistake: MistakeItem) => void;
   onMistakeResolved: (id: string) => void;
   onMicLevel: (db: number) => void;
@@ -201,12 +201,15 @@ export class TilawaController {
             return;
           }
 
+          const obsWord = event.observed[0]?.word;
           if (session.mode === "memorization") {
             if (event.state === "locked" && event.expected) {
-              callbacks.onWordReached(event.expected);
+              callbacks.onWordReached(event.expected, obsWord);
+            } else if (obsWord) {
+              callbacks.onWordReached(obsWord, obsWord);
             }
-          } else if (event.state === "locked" && event.observed[0]?.word) {
-            callbacks.onWordReached(event.observed[0].word);
+          } else if (event.state === "locked" && obsWord) {
+            callbacks.onWordReached(obsWord, obsWord);
           }
         } else if (event.type === "checker") {
           if (event.state === "confirmed") {

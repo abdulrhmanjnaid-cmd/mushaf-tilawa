@@ -380,6 +380,7 @@ let wakeLock: WakeLockSentinel | null = null;
 let renderVersion = 0;
 let isFocusMode = false;
 let strictLastReachedIdx = -1;
+let strictFrozenKey: string | null = null;
 let strictAlertCooldownUntil = 0;
 
 // Search Index State (lazy-built in memory, 100% offline)
@@ -1066,18 +1067,34 @@ async function importBackupJson(file: File): Promise<void> {
 
   applyModelTierUi(settings.modelTier);
   document.querySelectorAll<HTMLButtonElement>("#model-tier-selector .seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", async () => {
       const nextTier: ModelTier = btn.dataset.tierVal === "full" ? "full" : "auto";
-      if (nextTier === settings.modelTier) return;
       settings.modelTier = nextTier;
       saveSettings(settings);
       applyModelTierUi(nextTier);
-      void tilawa.resetModel().then(() => refreshOfflineStatus());
-      showToast(
-        nextTier === "full"
-          ? "سيُحمّل النموذج عالي الدقة (Full) عند بدء التلاوة القادمة"
-          : "تم التحويل للنموذج التلقائي المتوازن"
-      );
+      elBtnPreloadModel.disabled = true;
+      try {
+        await tilawa.resetModel();
+        await tilawa.ensureLoaded((p) => {
+          const label =
+            nextTier === "full"
+              ? "جاري تحميل النموذج عالي الدقة (Full ~68 MB)..."
+              : "جاري تجهيز النموذج المتوازن...";
+          setDownloadProgress(true, label, p.fraction);
+        }, nextTier);
+        setDownloadProgress(false);
+        await refreshOfflineStatus();
+        showToast(
+          nextTier === "full"
+            ? "تم تحميل وتفعيل النموذج عالي الدقة (Full) بنجاح!"
+            : "تم تفعيل النموذج المتوازن (Auto)"
+        );
+      } catch {
+        setDownloadProgress(false);
+        showToast("تعذّر تحميل النموذج. تأكد من الاتصال بالإنترنت.", true);
+      } finally {
+        elBtnPreloadModel.disabled = false;
+      }
     });
   });
 
@@ -1161,6 +1178,7 @@ function resetPageRevealState(): void {
   revealedKeys = new Set<string>();
   activeWordKey = null;
   strictLastReachedIdx = -1;
+  strictFrozenKey = null;
   mistakesById = new Map<string, MistakeItem>();
   mistakesByWordKey = new Map<string, MistakeItem>();
 
@@ -1254,6 +1272,15 @@ function createWordElement(
 
   span.addEventListener("click", () => {
     if (suppressNextWordClick) return;
+    if (strictFrozenKey === key) {
+      strictFrozenKey = null;
+      const strictId = `strict-${key}`;
+      mistakesById.delete(strictId);
+      mistakesByWordKey.delete(key);
+      renderWordStates();
+      showToast("تم تجاوز التوقف — أكمل التلاوة");
+      return;
+    }
     if (!revealedKeys.has(key)) {
       revealedKeys.add(key);
       activeWordKey = key;
@@ -1536,6 +1563,7 @@ function jumpToWordAndPulse(pageNum: number, wordKey: string, revealAyah = true)
 }
 
 function flagStrictSequenceMistake(expectedKey: string): void {
+  strictFrozenKey = expectedKey;
   const now = Date.now();
   if (now < strictAlertCooldownUntil) return;
   strictAlertCooldownUntil = now + 2600;
@@ -1570,14 +1598,40 @@ function flagStrictSequenceMistake(expectedKey: string): void {
   }
 }
 
-function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
+function revealUpToWord(
+  surah: number,
+  ayah: number,
+  wordIndex: number,
+  observedWord?: { surah: number; ayah: number; word: number }
+): void {
   if (!repo || !currentPage) return;
 
   const orderedKeysBefore = getOrderedWordKeysOnPage();
   const wordPage = repo.getPageForAyah(surah, ayah);
 
-  // Strict Sequence Guard: freeze strictly on expected word if reciter jumps to any other ayah/page
+  // Strict Sequence Guard: hard freeze on mistake until reciter actually pronounces the frozen word
   if (settings.strictSequence) {
+    if (strictFrozenKey) {
+      const obsKey = observedWord
+        ? `${observedWord.surah}:${observedWord.ayah}:${observedWord.word}`
+        : `${surah}:${ayah}:${wordIndex}`;
+      if (obsKey === strictFrozenKey) {
+        const frozenIdx = orderedKeysBefore.indexOf(strictFrozenKey);
+        const clearedKey = strictFrozenKey;
+        strictFrozenKey = null;
+        mistakesById.delete(`strict-${clearedKey}`);
+        mistakesByWordKey.delete(clearedKey);
+        if (frozenIdx !== -1) {
+          strictLastReachedIdx = Math.max(strictLastReachedIdx, frozenIdx);
+        }
+        activeWordKey = clearedKey;
+        renderWordStates();
+        setStatus("تم التصحيح — أكمل التلاوة...", "locked");
+        return;
+      }
+      // Stay completely frozen on strictFrozenKey — do NOT advance!
+      return;
+    }
     const firstHiddenIdx = orderedKeysBefore.findIndex((k) => !revealedKeys.has(k));
     const expectedIdx =
       strictLastReachedIdx >= 0
@@ -1665,6 +1719,12 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
 
 function revealNextWord(): void {
   if (!currentPage) return;
+  if (strictFrozenKey) {
+    const k = strictFrozenKey;
+    strictFrozenKey = null;
+    mistakesById.delete(`strict-${k}`);
+    mistakesByWordKey.delete(k);
+  }
   const orderedKeys = getOrderedWordKeysOnPage();
   const nextHidden = orderedKeys.find((k) => !revealedKeys.has(k));
   if (!nextHidden) {
@@ -1915,8 +1975,8 @@ async function startListeningSession(): Promise<void> {
         setStatus("أكمل القراءة لإعادة التتبع...", "warn");
       }
     },
-    onWordReached: (word) => {
-      revealUpToWord(word.surah, word.ayah, word.word);
+    onWordReached: (word, observedWord) => {
+      revealUpToWord(word.surah, word.ayah, word.word, observedWord);
     },
     onMistakeConfirmed: (mistake) => {
       if (settings.strictSequence) {
@@ -1937,12 +1997,16 @@ async function startListeningSession(): Promise<void> {
       if (activeSession && !activeSession.mistakes.some((m) => m.id === mistake.id)) {
         activeSession.mistakes.push(mistake);
       }
+      if (settings.strictSequence) {
+        strictFrozenKey = mistake.wordKey;
+        setStatus("توقّف عند الخطأ — أعد الكلمة المحددة للمتابعة", "warn");
+      }
       if (settings.showMistakes) {
         recordWeakSpot(mistake);
         revealedKeys.add(mistake.wordKey);
         renderWordStates();
         playMistakeAlert();
-        showToast(`${formatErrorClassLabel(mistake.errorClass)} في الآية ${toArabicDigits(mistake.ayah)}`);
+        showToast(`${formatErrorClassLabel(mistake.errorClass)} في الآية ${toArabicDigits(mistake.ayah)}`, settings.strictSequence);
       }
     },
     onMistakeResolved: (id) => {
@@ -1950,6 +2014,7 @@ async function startListeningSession(): Promise<void> {
       if (existing) {
         mistakesById.delete(id);
         mistakesByWordKey.delete(existing.wordKey);
+        if (strictFrozenKey === existing.wordKey) strictFrozenKey = null;
         if (activeSession) {
           activeSession.mistakes = activeSession.mistakes.filter((m) => m.id !== id);
         }
