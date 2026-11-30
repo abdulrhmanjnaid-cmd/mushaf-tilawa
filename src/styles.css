@@ -362,19 +362,6 @@ body {
   overflow: hidden;
 }
 
-.mushaf-running-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--fg-muted);
-  padding: 0 2px 4px;
-  flex-shrink: 0;
-  opacity: 0.85;
-}
-
 .mushaf-content {
   flex: 1;
   min-height: 0;
@@ -444,6 +431,8 @@ body {
 .hafs-font .basmala-line,
 .hafs-font .surah-banner {
   font-family: "MushafHafs", var(--font-quran);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "mark" 1, "mkmk" 1;
+  text-rendering: optimizeLegibility;
 }
 
 .surah-banner {
@@ -594,18 +583,21 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 1.55em;
-  height: 1.55em;
-  margin-inline: 0.14em;
-  font-family: var(--font-quran);
-  font-size: 0.6em;
+  min-width: 1.72em;
+  height: 1.72em;
+  padding: 0 0.25em;
+  margin-inline: 0.16em;
+  font-family: var(--font-ui);
+  font-size: 0.54em;
+  font-weight: 700;
   line-height: 1;
-  border-radius: 50%;
+  border-radius: 999px;
   color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 7%, transparent);
   box-shadow:
     inset 0 0 0 1.2px var(--gold),
     0 0 0 2px var(--bg-surface),
-    0 0 0 2.9px color-mix(in srgb, var(--gold) 50%, transparent);
+    0 0 0 2.8px color-mix(in srgb, var(--gold) 45%, transparent);
   vertical-align: middle;
   user-select: none;
 }
@@ -1103,90 +1095,143 @@ input[type="range"] {
 }
 
 
-/* ===== Smooth Page Turn & Micro-Interaction Animations ===== */
+/* ===== Native-Grade Spring Transitions & Page Turns ===== */
+.app-shell {
+  transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1), border-radius 0.36s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.25s ease;
+}
+
+.app-shell.sheet-open {
+  transform: scale(0.975);
+  border-radius: 14px;
+}
+
+.modal-backdrop {
+  transition: opacity 0.28s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.28s ease, backdrop-filter 0.28s ease;
+}
+
+.modal-sheet {
+  transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
 .mushaf-page-frame {
   will-change: transform, opacity;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 }
 
 .mushaf-page-frame.is-swiping {
   transition: none;
 }
 
+.mushaf-page-frame.is-leaving-next {
+  opacity: 0;
+  transform: translateX(28px) scale(0.985);
+}
+
+.mushaf-page-frame.is-leaving-prev {
+  opacity: 0;
+  transform: translateX(-28px) scale(0.985);
+}
+
 @keyframes pageEnterNext {
-  from {
-    opacity: 0.2;
-    transform: translateX(-26px);
+  0% {
+    opacity: 0;
+    transform: translateX(-34px) scale(0.985);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateX(0) scale(1);
   }
 }
 
 @keyframes pageEnterPrev {
-  from {
-    opacity: 0.2;
-    transform: translateX(26px);
+  0% {
+    opacity: 0;
+    transform: translateX(34px) scale(0.985);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateX(0) scale(1);
   }
 }
 
 @keyframes pageEnterFade {
-  from {
-    opacity: 0.35;
-    transform: scale(0.988);
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
 .mushaf-page-frame.anim-next {
-  animation: pageEnterNext 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageEnterNext 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .mushaf-page-frame.anim-prev {
-  animation: pageEnterPrev 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageEnterPrev 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .mushaf-page-frame.anim-fade {
-  animation: pageEnterFade 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pageEnterFade 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes wordRevealPop {
+  0% {
+    transform: scale(0.96);
+  }
+  60% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.word-token.active-word {
+  animation: wordRevealPop 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes toastSlideIn {
-  from {
+  0% {
     opacity: 0;
-    transform: translate(-50%, -10px) scale(0.96);
+    transform: translate(-50%, -14px) scale(0.94);
   }
-  to {
+  100% {
     opacity: 1;
     transform: translate(-50%, 0) scale(1);
   }
 }
 
 .toast:not(.hidden) {
-  animation: toastSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .index-row {
-  transition: background-color 0.15s ease, transform 0.12s ease;
+  transition: background-color 0.16s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .index-row:active {
   background: var(--bg-pill);
-  transform: scale(0.99);
+  transform: scale(0.985);
+}
+
+.dock-btn,
+.seg-btn,
+.primary-small-btn,
+.secondary-full-btn,
+.close-btn,
+.page-nav-btn {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, color 0.18s ease;
 }
 
 .seg-btn:active,
 .primary-small-btn:active,
 .secondary-full-btn:active,
-.close-btn:active {
-  transform: scale(0.96);
+.close-btn:active,
+.page-nav-btn:active {
+  transform: scale(0.94);
 }
 
 @media (prefers-reduced-motion: reduce) {

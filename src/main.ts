@@ -84,6 +84,7 @@ const elMushafStage = $<HTMLElement>("mushaf-stage");
 const elPageFrame = document.querySelector<HTMLDivElement>(".mushaf-page-frame")!;
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
 
+const elAppShell = $<HTMLDivElement>("app");
 const modalCloseTimers = new WeakMap<HTMLElement, number>();
 function openModal(modal: HTMLElement): void {
   const prevTimer = modalCloseTimers.get(modal);
@@ -95,18 +96,20 @@ function openModal(modal: HTMLElement): void {
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       modal.classList.add("is-open");
+      elAppShell.classList.add("sheet-open");
     });
   });
 }
 
 function closeModal(modal: HTMLElement): void {
   modal.classList.remove("is-open");
+  elAppShell.classList.remove("sheet-open");
   const prevTimer = modalCloseTimers.get(modal);
   if (prevTimer !== undefined) window.clearTimeout(prevTimer);
   const t = window.setTimeout(() => {
     modal.classList.add("hidden");
     modalCloseTimers.delete(modal);
-  }, 260);
+  }, 300);
   modalCloseTimers.set(modal, t);
 }
 
@@ -118,8 +121,6 @@ function animatePageTurn(direction: "next" | "prev" | "fade"): void {
     direction === "next" ? "anim-next" : direction === "prev" ? "anim-prev" : "anim-fade"
   );
 }
-const elPageTopSurah = $<HTMLSpanElement>("page-top-surah");
-const elPageTopJuz = $<HTMLSpanElement>("page-top-juz");
 const elFooterPageNum = $<HTMLSpanElement>("footer-page-num");
 const elBtnPrevPage = $<HTMLButtonElement>("btn-prev-page");
 const elBtnNextPage = $<HTMLButtonElement>("btn-next-page");
@@ -538,8 +539,6 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   const surahNames = data.surahs.map((s) => shortName(s.name)).join(" · ");
   elMetaSurah.textContent = surahNames || "المصحف الشريف";
   elMetaSub.textContent = `صفحة ${toArabicDigits(safePage)} | جزء ${toArabicDigits(data.juz)}`;
-  elPageTopSurah.textContent = data.surahs[0]?.name ?? "";
-  elPageTopJuz.textContent = `الجزء ${toArabicDigits(data.juz)}`;
   elFooterPageNum.textContent = toArabicDigits(safePage);
   elBtnPrevPage.disabled = safePage <= (testRange?.from ?? 1);
   elBtnNextPage.disabled = safePage >= (testRange?.to ?? 604);
@@ -896,8 +895,10 @@ function setupSwipeNavigation(): void {
         elPageFrame.classList.add("is-swiping");
       }
       if (isHorizontalSwipe) {
-        const damped = Math.max(-34, Math.min(34, dx * 0.28));
+        const damped = Math.max(-44, Math.min(44, dx * 0.34));
+        const fade = Math.max(0.72, 1 - Math.abs(dx) / 360);
         elPageFrame.style.transform = `translateX(${damped.toFixed(1)}px)`;
+        elPageFrame.style.opacity = fade.toFixed(2);
       }
     },
     { passive: true }
@@ -907,6 +908,7 @@ function setupSwipeNavigation(): void {
     if (isHorizontalSwipe) {
       elPageFrame.classList.remove("is-swiping");
       elPageFrame.style.transform = "";
+      elPageFrame.style.opacity = "";
       isHorizontalSwipe = false;
     }
   };
