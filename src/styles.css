@@ -72,6 +72,47 @@
   --shadow-mic: 0 6px 22px rgba(46, 194, 139, 0.36);
 }
 
+[data-theme="dark"][data-dark-comfort="true"] {
+  --bg-app: #141719;
+  --bg-surface: #181c1f;
+  --bg-bar: #181c1f;
+  --fg-bar: #adb4b9;
+  --bg-pill: rgba(255, 255, 255, 0.05);
+  --fg-text: #a5aba8;
+  --fg-muted: #768086;
+  --accent: #279e72;
+  --accent-deep: #1e7f5b;
+  --accent-glow: rgba(39, 158, 114, 0.24);
+  --accent-soft: #1a2f28;
+  --gold: #a68b52;
+  --spine-line: rgba(255, 255, 255, 0.07);
+  --border: #252c31;
+  --active-bg: rgba(39, 158, 114, 0.14);
+  --mistake-bg: #3b1e1c;
+  --mistake-border: #c45c52;
+  --btn-surface: #21272c;
+  --shadow-soft: 0 4px 14px rgba(0, 0, 0, 0.32);
+  --shadow-mic: 0 5px 16px rgba(39, 158, 114, 0.26);
+}
+
+.dark-only-btn,
+.dark-only-setting {
+  display: none !important;
+}
+
+[data-theme="dark"] .dark-only-btn {
+  display: grid !important;
+}
+
+[data-theme="dark"] .dark-only-setting {
+  display: flex !important;
+}
+
+.dark-only-btn.is-active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
 *,
 *::before,
 *::after {

@@ -48,6 +48,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   strictSequence: false,
   modelTier: "auto",
   vadEnabled: true,
+  darkLowContrast: false,
 };
 
 const DEFAULT_PROGRESS: ProgressStore = {
@@ -91,6 +92,8 @@ function loadSettings(): AppSettings {
         typeof parsed.strictSequence === "boolean" ? parsed.strictSequence : false,
       modelTier: parsed.modelTier === "full" ? "full" : "auto",
       vadEnabled: typeof parsed.vadEnabled === "boolean" ? parsed.vadEnabled : true,
+      darkLowContrast:
+        typeof parsed.darkLowContrast === "boolean" ? parsed.darkLowContrast : false,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -255,6 +258,7 @@ const elPageFrame = document.querySelector<HTMLDivElement>(".mushaf-page-frame")
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
 
 const elAppShell = $<HTMLDivElement>("app");
+const elBtnDarkComfort = $<HTMLButtonElement>("btn-dark-comfort");
 const elBtnFocusMode = $<HTMLButtonElement>("btn-focus-mode");
 const elFocusFloatBar = $<HTMLDivElement>("focus-float-bar");
 const elBtnFocusMic = $<HTMLButtonElement>("btn-focus-mic");
@@ -347,6 +351,7 @@ const elBtnSummaryMarkReviewed = $<HTMLButtonElement>("btn-summary-mark-reviewed
 
 const elFontSizeRange = $<HTMLInputElement>("font-size-range");
 const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
+const elToggleDarkLowContrast = $<HTMLInputElement>("toggle-dark-low-contrast");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
 const elToggleMistakeSound = $<HTMLInputElement>("toggle-mistake-sound");
 const elToggleStrictSequence = $<HTMLInputElement>("toggle-strict-sequence");
@@ -971,6 +976,9 @@ async function importBackupJson(file: File): Promise<void> {
       if (typeof s.vadEnabled === "boolean") {
         settings.vadEnabled = s.vadEnabled;
       }
+      if (typeof s.darkLowContrast === "boolean") {
+        settings.darkLowContrast = s.darkLowContrast;
+      }
       if (s.layout === "mushaf" || s.layout === "large") settings.layout = s.layout;
       if (isValidReciter(s.reciter)) settings.reciter = s.reciter;
       if (typeof s.lastPage === "number" && s.lastPage >= 1 && s.lastPage <= 604) {
@@ -998,6 +1006,7 @@ async function importBackupJson(file: File): Promise<void> {
     }
 
     applyTheme(settings.theme);
+    applyDarkLowContrast(settings.darkLowContrast);
     applyFontSize(settings.fontSize);
     applyHideMode(settings.hideMode, false);
     applyLayout(settings.layout);
@@ -1021,13 +1030,27 @@ function applyModelTierUi(tier: ModelTier): void {
   });
 }
 
+function applyDarkLowContrast(enabled: boolean): void {
+  settings.darkLowContrast = enabled;
+  document.documentElement.setAttribute("data-dark-comfort", enabled ? "true" : "false");
+  elToggleDarkLowContrast.checked = enabled;
+  elBtnDarkComfort.classList.toggle("is-active", enabled);
+  elBtnDarkComfort.setAttribute("aria-pressed", enabled ? "true" : "false");
+  if (settings.theme === "dark") {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", enabled ? "#181c1f" : "#141a1e");
+  }
+  saveSettings(settings);
+}
+
 function applyTheme(theme: ThemeMode): void {
   settings.theme = theme;
   document.documentElement.setAttribute("data-theme", theme);
   const themeColors: Record<ThemeMode, string> = {
     paper: "#fbf7ed",
     light: "#ffffff",
-    dark: "#141a1e",
+    dark: settings.darkLowContrast ? "#181c1f" : "#141a1e",
   };
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColors[theme]);
   document.querySelectorAll<HTMLButtonElement>("#theme-selector .seg-btn").forEach((btn) => {
@@ -1506,97 +1529,117 @@ function revealUpToWord(
   const orderedKeysBefore = getOrderedWordKeysOnPage();
   const wordPage = repo.getPageForAyah(surah, ayah);
 
-  // Strict Sequence Guard: hard freeze on mistake until reciter actually pronounces the frozen word
+  // Strict Sequence Guard: accounts for mobile WASM chunk latency (first lock may arrive
+  // after 2-6 words), while still freezing hard on genuine ayah jumps or confirmed mistakes
   if (settings.strictSequence) {
+    const candidateKey = `${surah}:${ayah}:${wordIndex}`;
+    const candidateIdx = orderedKeysBefore.indexOf(candidateKey);
+    const obsKey = observedWord
+      ? `${observedWord.surah}:${observedWord.ayah}:${observedWord.word}`
+      : candidateKey;
+    const obsIdx = orderedKeysBefore.indexOf(obsKey);
+
     if (strictFrozenKey) {
-      const obsKey = observedWord
-        ? `${observedWord.surah}:${observedWord.ayah}:${observedWord.word}`
-        : `${surah}:${ayah}:${wordIndex}`;
-      if (obsKey === strictFrozenKey) {
-        const frozenIdx = orderedKeysBefore.indexOf(strictFrozenKey);
+      const frozenIdx = orderedKeysBefore.indexOf(strictFrozenKey);
+      const frozenAyahPrefix = strictFrozenKey.split(":").slice(0, 2).join(":");
+      const checkIdx = obsIdx !== -1 ? obsIdx : candidateIdx;
+      const checkKey = obsIdx !== -1 ? obsKey : candidateKey;
+      const checkAyahPrefix = checkKey.split(":").slice(0, 2).join(":");
+
+      // Unfreeze when reciter pronounces the frozen word or continues 1-2 words past it in the SAME ayah
+      const recoveredAtFrozen =
+        frozenIdx !== -1 &&
+        checkIdx !== -1 &&
+        (checkIdx === frozenIdx ||
+          (checkIdx > frozenIdx && checkIdx <= frozenIdx + 2 && checkAyahPrefix === frozenAyahPrefix));
+
+      if (recoveredAtFrozen) {
         const clearedKey = strictFrozenKey;
         strictFrozenKey = null;
         mistakesById.delete(`strict-${clearedKey}`);
         mistakesByWordKey.delete(clearedKey);
-        if (frozenIdx !== -1) {
-          strictLastReachedIdx = Math.max(strictLastReachedIdx, frozenIdx);
-        }
-        activeWordKey = clearedKey;
-        renderWordStates();
-        setStatus("تم التصحيح — أكمل التلاوة...", "locked");
-        return;
-      }
-      // Stay completely frozen on strictFrozenKey — do NOT advance!
-      return;
-    }
-    const firstHiddenIdx = orderedKeysBefore.findIndex((k) => !revealedKeys.has(k));
-    const expectedIdx =
-      strictLastReachedIdx >= 0
-        ? Math.min(orderedKeysBefore.length - 1, strictLastReachedIdx + 1)
-        : Math.max(0, firstHiddenIdx);
-    const expectedKey = orderedKeysBefore[expectedIdx];
-
-    // If the engine reports where the reciter was ACTUALLY heard (observedWord),
-    // verify it isn't in a completely different ayah or jumped far ahead/behind
-    if (observedWord) {
-      const obsKey = `${observedWord.surah}:${observedWord.ayah}:${observedWord.word}`;
-      const obsPage = repo.getPageForAyah(observedWord.surah, observedWord.ayah);
-      if (obsPage && obsPage !== currentPage.pageNumber) {
-        const isNaturalNextObs =
-          obsPage === currentPage.pageNumber + 1 &&
-          strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 2);
-        if (!isNaturalNextObs) {
-          if (expectedKey) flagStrictSequenceMistake(expectedKey);
-          return;
-        }
+        strictLastReachedIdx = Math.max(strictLastReachedIdx, checkIdx);
+        // Fall through to reveal cleanly up to the recovered word
       } else {
-        const obsIdx = orderedKeysBefore.indexOf(obsKey);
-        const obsRefIdx = strictLastReachedIdx >= 0 ? strictLastReachedIdx : expectedIdx;
-        if (obsIdx === -1 || obsIdx > obsRefIdx + 2 || obsIdx < obsRefIdx - 3) {
-          if (expectedKey) flagStrictSequenceMistake(expectedKey);
-          return;
-        }
-      }
-    }
-
-    if (wordPage && wordPage !== currentPage.pageNumber) {
-      const isNaturalNextPage =
-        wordPage === currentPage.pageNumber + 1 &&
-        strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 2);
-      if (!isNaturalNextPage) {
-        if (expectedKey) flagStrictSequenceMistake(expectedKey);
+        // Stay completely frozen on strictFrozenKey — do NOT advance!
         return;
       }
     } else {
-      const candidateKey = `${surah}:${ayah}:${wordIndex}`;
-      const candidateIdx = orderedKeysBefore.indexOf(candidateKey);
-      if (candidateIdx === -1) {
-        if (expectedKey) flagStrictSequenceMistake(expectedKey);
-        return;
+      const firstHiddenIdx = orderedKeysBefore.findIndex((k) => !revealedKeys.has(k));
+      const expectedIdx =
+        strictLastReachedIdx >= 0
+          ? Math.min(orderedKeysBefore.length - 1, strictLastReachedIdx + 1)
+          : Math.max(0, firstHiddenIdx);
+      const expectedKey = orderedKeysBefore[expectedIdx];
+      const expectedParts = (expectedKey ?? "").split(":");
+      const expectedSurah = Number(expectedParts[0] ?? 0);
+      const expectedAyah = Number(expectedParts[1] ?? 0);
+
+      // Verify observedWord (where the engine actually heard the reciter) once locked
+      if (strictLastReachedIdx >= 0 && observedWord) {
+        const obsPage = repo.getPageForAyah(observedWord.surah, observedWord.ayah);
+        if (obsPage && obsPage !== currentPage.pageNumber) {
+          const isNaturalNextObs =
+            obsPage === currentPage.pageNumber + 1 &&
+            strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 4);
+          if (!isNaturalNextObs) {
+            if (expectedKey) flagStrictSequenceMistake(expectedKey);
+            return;
+          }
+        } else if (
+          obsIdx === -1 ||
+          obsIdx > strictLastReachedIdx + 6 ||
+          obsIdx < strictLastReachedIdx - 6
+        ) {
+          if (expectedKey) flagStrictSequenceMistake(expectedKey);
+          return;
+        }
       }
 
-      if (strictLastReachedIdx === -1) {
-        // Fresh page: allow starting only within the first 2 words of the expected position
-        if (candidateIdx < expectedIdx || candidateIdx > expectedIdx + 1) {
+      if (wordPage && wordPage !== currentPage.pageNumber) {
+        const isNaturalNextPage =
+          wordPage === currentPage.pageNumber + 1 &&
+          strictLastReachedIdx >= Math.max(0, orderedKeysBefore.length - 4);
+        if (!isNaturalNextPage) {
           if (expectedKey) flagStrictSequenceMistake(expectedKey);
           return;
         }
       } else {
-        const jumpDelta = candidateIdx - strictLastReachedIdx;
-        // Allow repeating the current word (0), advancing by 1 word, or at most +2 words inside the SAME ayah
-        const prevKey = orderedKeysBefore[strictLastReachedIdx] ?? "";
-        const prevAyahPrefix = prevKey.split(":").slice(0, 2).join(":");
-        const candAyahPrefix = `${surah}:${ayah}`;
-        const sameAyah = prevAyahPrefix === candAyahPrefix;
-
-        const isAllowedStep =
-          jumpDelta === 0 ||
-          jumpDelta === 1 ||
-          (jumpDelta === 2 && sameAyah);
-
-        if (!isAllowedStep) {
+        if (candidateIdx === -1) {
           if (expectedKey) flagStrictSequenceMistake(expectedKey);
           return;
+        }
+
+        if (strictLastReachedIdx === -1) {
+          // Initial lock on page: allow landing anywhere in the expected ayah (or up to +7 words)
+          // because mobile WASM typically locks after hearing the first 2-6 words
+          const inExpectedAyah = surah === expectedSurah && ayah === expectedAyah;
+          const withinInitialWindow =
+            candidateIdx >= expectedIdx && (inExpectedAyah || candidateIdx <= expectedIdx + 7);
+          if (!withinInitialWindow) {
+            if (expectedKey) flagStrictSequenceMistake(expectedKey);
+            return;
+          }
+        } else {
+          const jumpDelta = candidateIdx - strictLastReachedIdx;
+          const prevKey = orderedKeysBefore[strictLastReachedIdx] ?? "";
+          const prevParts = prevKey.split(":");
+          const prevSurah = Number(prevParts[0] ?? 0);
+          const prevAyah = Number(prevParts[1] ?? 0);
+
+          const isSameOrNextAyah =
+            (surah === prevSurah && ayah >= prevAyah && ayah <= prevAyah + 1) ||
+            (surah !== prevSurah && ayah === 1 && jumpDelta <= 4);
+
+          // Allow short backward repeats (-4..0) and smooth forward steps (1..6 words) without skipping ayahs
+          const isAllowedStep =
+            (jumpDelta >= -4 && jumpDelta <= 0) ||
+            (jumpDelta >= 1 && jumpDelta <= 6 && isSameOrNextAyah);
+
+          if (!isAllowedStep) {
+            if (expectedKey) flagStrictSequenceMistake(expectedKey);
+            return;
+          }
         }
       }
     }
@@ -1923,7 +1966,7 @@ async function startListeningSession(): Promise<void> {
           strictLastReachedIdx >= 0
             ? Math.min(ordered.length - 1, strictLastReachedIdx + 1)
             : Math.max(0, ordered.findIndex((k) => !revealedKeys.has(k)));
-        if (mIdx === -1 || Math.abs(mIdx - expectedIdx) > 1) {
+        if (mIdx === -1 || Math.abs(mIdx - expectedIdx) > 3) {
           const expectedKey = ordered[expectedIdx];
           if (expectedKey) flagStrictSequenceMistake(expectedKey);
           return;
@@ -1981,12 +2024,9 @@ async function startListeningSession(): Promise<void> {
     },
     onHold: () => {
       setStatus("توقّف التتبع — أعد الكلمة الصحيحة...", "warn");
-      if (settings.strictSequence) {
+      if (settings.strictSequence && strictLastReachedIdx >= 0) {
         const ordered = getOrderedWordKeysOnPage();
-        const expectedIdx =
-          strictLastReachedIdx >= 0
-            ? Math.min(ordered.length - 1, strictLastReachedIdx + 1)
-            : Math.max(0, ordered.findIndex((k) => !revealedKeys.has(k)));
+        const expectedIdx = Math.min(ordered.length - 1, strictLastReachedIdx + 1);
         const expectedKey = ordered[expectedIdx];
         if (expectedKey) flagStrictSequenceMistake(expectedKey);
       }
@@ -2478,6 +2518,12 @@ function bindEvents(): void {
     void toggleListening();
   });
 
+  elBtnDarkComfort.addEventListener("click", () => {
+    const next = !settings.darkLowContrast;
+    applyDarkLowContrast(next);
+    showToast(next ? "تم تفعيل وضع تقليل التباين لراحة العين" : "تمت العودة للتباين العادي");
+  });
+
   elBtnFocusMode.addEventListener("click", () => {
     setFocusMode(!isFocusMode);
   });
@@ -2883,6 +2929,16 @@ function bindEvents(): void {
     requestAnimationFrame(() => fitMushafToScreen());
   });
 
+  elToggleDarkLowContrast.checked = settings.darkLowContrast;
+  elToggleDarkLowContrast.addEventListener("change", () => {
+    applyDarkLowContrast(elToggleDarkLowContrast.checked);
+    showToast(
+      settings.darkLowContrast
+        ? "تم تفعيل وضع تقليل التباين لراحة العين"
+        : "تمت العودة للتباين العادي"
+    );
+  });
+
   elToggleMistakes.checked = settings.showMistakes;
   elToggleMistakes.addEventListener("change", () => {
     settings.showMistakes = elToggleMistakes.checked;
@@ -3038,6 +3094,7 @@ function bindEvents(): void {
 
 async function init(): Promise<void> {
   applyTheme(settings.theme);
+  applyDarkLowContrast(settings.darkLowContrast);
   applyFontSize(settings.fontSize);
   applyHideMode(settings.hideMode, false);
   updateWeakBadges();

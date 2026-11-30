@@ -107,4 +107,5 @@ export interface AppSettings {
   strictSequence: boolean;
   modelTier: ModelTier;
   vadEnabled: boolean;
+  darkLowContrast: boolean;
 }

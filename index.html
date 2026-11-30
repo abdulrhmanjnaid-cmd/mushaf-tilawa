@@ -47,6 +47,12 @@
 
         <div class="top-actions">
           <span id="status-dot" class="status-dot" title="جاهز"></span>
+          <button id="btn-dark-comfort" class="icon-btn dark-only-btn" type="button" aria-label="تقليل التباين لراحة العين" title="تقليل التباين لراحة العين">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
           <button id="btn-focus-mode" class="icon-btn" type="button" aria-label="وضع التركيز الكامل" title="وضع التركيز الكامل">
             <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="15 3 21 3 21 9" />
@@ -346,6 +352,14 @@
               <button type="button" data-theme-val="light" class="seg-btn">فاتح</button>
               <button type="button" data-theme-val="dark" class="seg-btn">ليلي</button>
             </div>
+          </div>
+
+          <div id="setting-dark-low-contrast" class="setting-group setting-toggle-row dark-only-setting">
+            <div>
+              <div class="setting-title">تقليل التباين في الوضع الليلي</div>
+              <div class="setting-hint">يخفّض سطوع الحروف البيضاء لدرجة هادئة تحمي العين أثناء القراءة ليلاً</div>
+            </div>
+            <input id="toggle-dark-low-contrast" type="checkbox" />
           </div>
 
           <div class="setting-group">
