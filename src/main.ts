@@ -158,6 +158,12 @@ function setStatus(text: string, dotClass: "" | "listening" | "locked" | "warn" 
 function applyTheme(theme: ThemeMode): void {
   settings.theme = theme;
   document.documentElement.setAttribute("data-theme", theme);
+  const themeColors: Record<ThemeMode, string> = {
+    paper: "#fbf7ed",
+    light: "#ffffff",
+    dark: "#141a1e",
+  };
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColors[theme]);
   document.querySelectorAll<HTMLButtonElement>("#theme-selector .seg-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.themeVal === theme);
   });
@@ -231,8 +237,11 @@ function updateProgressAndBadges(): void {
     if (el.dataset.key && revealedKeys.has(el.dataset.key)) revealed++;
   });
   elProgressCounter.textContent = `${toArabicDigits(revealed)} / ${toArabicDigits(total)} كلمة`;
+  const pct = total ? Math.round((revealed / total) * 100) : 0;
   const fill = document.getElementById("progress-fill");
-  if (fill) fill.style.width = `${total ? Math.round((revealed / total) * 100) : 0}%`;
+  if (fill) fill.style.width = `${pct}%`;
+  const pill = document.getElementById("dock-progress-pill");
+  if (pill) pill.textContent = `${toArabicDigits(pct)}٪ · ${toArabicDigits(revealed)}/${toArabicDigits(total)}`;
 
   const mistakeCount = mistakesById.size;
   if (mistakeCount > 0 && settings.showMistakes) {
@@ -281,7 +290,9 @@ function createWordElement(
   span.dataset.key = key;
   span.dataset.surah = String(surah);
   span.dataset.ayah = String(ayah);
-  span.textContent = trailingMark ? `${text} ${trailingMark}` : text;
+  const displayRaw = trailingMark ? `${text} ${trailingMark}` : text;
+  // U+06DF in KFGQPC UthmanicHafs.ttf is a wide ornamental glyph (class 1); U+06E0 is the proper zero-width small high zero
+  span.textContent = displayRaw.replace(/\u06DF/g, "\u06E0");
 
   span.addEventListener("click", () => {
     if (!revealedKeys.has(key)) {
@@ -417,31 +428,32 @@ function fitMushafToScreen(): void {
   }
   elMushafContent.classList.remove("scrollable-fallback");
 
-  const containerW = elMushafContent.clientWidth;
-  const containerH = elMushafContent.clientHeight;
+  const rect = elMushafContent.getBoundingClientRect();
+  const containerW = Math.floor(rect.width);
+  const containerH = Math.floor(rect.height);
   if (containerW <= 0 || containerH <= 0) return;
 
   const lines = Array.from(grid.querySelectorAll<HTMLElement>(".mushaf-line"));
   if (lines.length === 0) return;
 
-  // Binary search the largest font size (between 11px and user's max fontSize)
-  // where all 15 lines fit both horizontally AND vertically without scrolling.
-  let lo = 11;
-  let hi = 64;
+  // Binary search the largest font size where all 15 lines fit both horizontally AND vertically
+  // with zero horizontal clipping and zero bottom overlap.
+  let lo = 9.5;
+  let hi = 40;
   let best = lo;
 
-  for (let iter = 0; iter < 10; iter++) {
+  for (let iter = 0; iter < 12; iter++) {
     const mid = (lo + hi) / 2;
     document.documentElement.style.setProperty("--mushaf-font-size", `${mid.toFixed(2)}px`);
 
     let fitsWidth = true;
     for (const line of lines) {
-      if (line.scrollWidth > containerW + 2) {
+      if (line.scrollWidth > containerW - 1) {
         fitsWidth = false;
         break;
       }
     }
-    const fitsHeight = grid.scrollHeight <= containerH + 2;
+    const fitsHeight = grid.scrollHeight <= containerH - 1;
 
     if (fitsWidth && fitsHeight) {
       best = mid;
@@ -451,7 +463,9 @@ function fitMushafToScreen(): void {
     }
   }
 
-  document.documentElement.style.setProperty("--mushaf-font-size", `${best.toFixed(2)}px`);
+  // Apply a tiny 0.25px breathing margin so diacritics never clip at screen edges
+  const finalSize = Math.max(9.5, best - 0.25);
+  document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
 }
 
 function renderPage(pageNum: number, preserveRevealState = false): void {
@@ -472,7 +486,7 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   const shortName = (n: string) => (data.surahs.length > 1 ? n.replace(/^سُورَةُ\s+/, "") : n);
   const surahNames = data.surahs.map((s) => shortName(s.name)).join(" · ");
   elMetaSurah.textContent = surahNames || "المصحف الشريف";
-  elMetaSub.textContent = `ص ${toArabicDigits(safePage)} · جزء ${toArabicDigits(data.juz)}`;
+  elMetaSub.textContent = `صفحة ${toArabicDigits(safePage)} | جزء ${toArabicDigits(data.juz)}`;
   elPageTopSurah.textContent = data.surahs[0]?.name ?? "";
   elPageTopJuz.textContent = `الجزء ${toArabicDigits(data.juz)}`;
   elFooterPageNum.textContent = toArabicDigits(safePage);
@@ -1082,6 +1096,10 @@ function bindEvents(): void {
 
   setupSwipeNavigation();
   window.addEventListener("resize", () => requestAnimationFrame(() => fitMushafToScreen()));
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => requestAnimationFrame(() => fitMushafToScreen()));
+    ro.observe(elMushafStage);
+  }
   if (document.fonts?.ready) { void document.fonts.ready.then(() => fitMushafToScreen()); }
 }
 
@@ -1094,7 +1112,7 @@ async function loadOptionalMushafFont(): Promise<void> {
       await face.load();
       document.fonts.add(face);
       document.documentElement.classList.add("hafs-font");
-      if (currentPage) fitMushafToScreen();
+      if (currentPage) requestAnimationFrame(() => requestAnimationFrame(() => fitMushafToScreen()));
       return;
     } catch {
       // نجرّب الصيغة التالية

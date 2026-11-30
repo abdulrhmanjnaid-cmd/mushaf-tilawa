@@ -6,9 +6,9 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#1e4d3b" />
+    <meta name="theme-color" content="#fbf7ef" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta
       name="description"
       content="مصحف المراجعة التفاعلي بنظام 604 صفحة مع تتبع التلاوة دون إنترنت عبر محرك تلاوة"
@@ -20,40 +20,49 @@
   <body>
     <div id="app" class="app-shell">
       <header class="top-bar">
-        <button id="btn-index" class="icon-btn" type="button" aria-label="الفهرس">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+        <button id="btn-index" class="icon-btn" type="button" aria-label="الفهرس" title="الفهرس">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <line x1="4" y1="6" x2="20" y2="6" />
             <line x1="4" y1="12" x2="20" y2="12" />
             <line x1="4" y1="18" x2="20" y2="18" />
           </svg>
         </button>
 
-        <button id="btn-page-meta" class="page-meta-btn" type="button" title="الانتقال إلى صفحة أو سورة">
-          <span id="meta-surah" class="meta-surah">سورة الفاتحة</span>
-          <span id="meta-sub" class="meta-sub">صفحة 1 · الجزء 1</span>
-        </button>
+        <div class="meta-pill">
+          <button id="btn-page-meta" class="page-meta-btn" type="button" title="الانتقال إلى صفحة أو سورة">
+            <span id="meta-surah" class="meta-surah">سورة الفاتحة</span>
+            <span id="meta-sub" class="meta-sub">صفحة ١ | جزء ١</span>
+          </button>
+          <button id="btn-reviewed" class="pill-bookmark-btn" type="button" aria-label="تمييز الصفحة كمراجعة" title="تمييز الصفحة كمراجعة">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+            </svg>
+          </button>
+        </div>
 
         <div class="top-actions">
-          <span id="mistake-badge" class="mistake-badge hidden">0</span>
           <span id="status-dot" class="status-dot" title="جاهز"></span>
           <button id="btn-test" class="icon-btn" type="button" aria-label="وضع الاختبار" title="وضع الاختبار">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
-          </button>
-          <button id="btn-reviewed" class="icon-btn" type="button" aria-label="تمييز الصفحة كمراجعة" title="تمييز الصفحة كمراجعة">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 6L9 17l-5-5" />
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+              <rect x="9" y="3" width="6" height="4" rx="1" />
+              <path d="M9 14l2 2 4-4" />
             </svg>
           </button>
           <button id="btn-settings" class="icon-btn" type="button" aria-label="الإعدادات" title="الإعدادات">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3" />
               <path
-                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
               />
             </svg>
           </button>
         </div>
       </header>
+
+      <div class="progress-line" aria-hidden="true">
+        <div id="progress-fill"></div>
+      </div>
 
       <div class="status-hidden" hidden><span id="status-text"></span><span id="progress-counter"></span></div>
 
@@ -73,8 +82,8 @@
         <article id="mushaf-page" class="mushaf-page">
           <div class="mushaf-page-frame">
             <div class="mushaf-running-header">
-              <span id="page-top-surah">سورة الفاتحة</span>
               <span id="page-top-juz">الجزء ١</span>
+              <span id="page-top-surah">سورة الفاتحة</span>
             </div>
 
             <div id="mushaf-content" class="mushaf-content">
@@ -82,28 +91,22 @@
             </div>
 
             <footer class="mushaf-footer">
-              <button id="btn-prev-page" class="page-nav-btn" type="button" aria-label="الصفحة السابقة"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
+              <button id="btn-prev-page" class="page-nav-btn" type="button" aria-label="الصفحة السابقة">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+              </button>
               <span id="footer-page-num" class="footer-page-num">١</span>
-              <button id="btn-next-page" class="page-nav-btn" type="button" aria-label="الصفحة التالية"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+              <button id="btn-next-page" class="page-nav-btn" type="button" aria-label="الصفحة التالية">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+              </button>
             </footer>
           </div>
         </article>
       </main>
 
       <nav class="bottom-dock" aria-label="أدوات المراجعة">
-        <button id="btn-reveal-word" class="dock-btn" type="button" title="إظهار الكلمة التالية">
-          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg></span>
-          <span class="dock-label">كلمة</span>
-        </button>
-
-        <button id="btn-reveal-ayah" class="dock-btn" type="button" title="إظهار الآية كاملة">
-          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg></span>
-          <span class="dock-label">الآية</span>
-        </button>
-
         <button id="btn-mic" class="mic-btn" type="button" aria-label="بدء التلاوة">
           <span id="mic-ring" class="mic-ring"></span>
-          <svg id="mic-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <svg id="mic-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="2" width="6" height="12" rx="3" />
             <path d="M5 10a7 7 0 0 0 14 0" />
             <line x1="12" y1="17" x2="12" y2="21" />
@@ -111,15 +114,42 @@
           </svg>
         </button>
 
-        <button id="btn-toggle-mode" class="dock-btn" type="button" title="تبديل وضع الإخفاء">
-          <span id="mode-icon" class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span>
-          <span id="mode-label" class="dock-label">مخفي</span>
-        </button>
+        <div class="dock-cluster">
+          <div class="dock-stats-row">
+            <span id="dock-progress-pill" class="stat-pill">٠٪</span>
+            <span id="mistake-badge" class="mistake-badge hidden">٠ ملاحظة</span>
+          </div>
 
-        <button id="btn-reset-page" class="dock-btn" type="button" title="إعادة إخفاء الصفحة">
-          <span class="dock-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></span>
-          <span class="dock-label">إعادة</span>
-        </button>
+          <div class="dock-actions-row">
+            <button id="btn-reveal-word" class="dock-btn" type="button" title="إظهار الكلمة التالية">
+              <span class="dock-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+              </span>
+              <span class="dock-label">كلمة</span>
+            </button>
+
+            <button id="btn-reveal-ayah" class="dock-btn" type="button" title="إظهار الآية كاملة">
+              <span class="dock-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg>
+              </span>
+              <span class="dock-label">الآية</span>
+            </button>
+
+            <button id="btn-toggle-mode" class="dock-btn" type="button" title="تبديل وضع الإخفاء">
+              <span id="mode-icon" class="dock-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+              </span>
+              <span id="mode-label" class="dock-label">مخفي</span>
+            </button>
+
+            <button id="btn-reset-page" class="dock-btn" type="button" title="إعادة إخفاء الصفحة">
+              <span class="dock-icon">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              </span>
+              <span class="dock-label">إعادة</span>
+            </button>
+          </div>
+        </div>
       </nav>
     </div>
 
@@ -170,7 +200,7 @@
           </div>
           <div class="setting-group">
             <label class="setting-title">إخفاء الكلمات أثناء الاختبار</label>
-            <div class="segmented" id="test-hide-selector">
+            <div class="segmented cols-2" id="test-hide-selector">
               <button type="button" data-test-hide="all" class="seg-btn active">إخفاء الكل</button>
               <button type="button" data-test-hide="first-word" class="seg-btn">أول كلمة فقط</button>
             </div>
@@ -210,7 +240,7 @@
 
           <div class="setting-group">
             <label class="setting-title">تخطيط الصفحة</label>
-            <div class="segmented" id="layout-selector">
+            <div class="segmented cols-2" id="layout-selector">
               <button type="button" data-layout-val="mushaf" class="seg-btn active">مصحف (١٥ سطراً)</button>
               <button type="button" data-layout-val="large" class="seg-btn">قراءة مكبّرة</button>
             </div>
