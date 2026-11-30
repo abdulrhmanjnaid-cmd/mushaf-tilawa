@@ -1802,18 +1802,24 @@ input[type="search"]::-webkit-search-cancel-button,
 
 .app-shell.focus-mode .mushaf-stage {
   padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  padding-bottom: 0;
+}
+
+.app-shell.focus-mode .mushaf-footer {
+  min-height: calc(52px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 14px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  align-items: center;
 }
 
 .focus-float-bar {
   position: fixed;
   left: 14px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
   z-index: 30;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px;
+  gap: 6px;
+  padding: 4px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--btn-surface) 88%, transparent);
   backdrop-filter: blur(8px);
@@ -1822,8 +1828,8 @@ input[type="search"]::-webkit-search-cancel-button,
 }
 
 .focus-pill-btn {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   border: none;
   background: transparent;
