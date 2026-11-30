@@ -1,6 +1,7 @@
 export type ThemeMode = "paper" | "light" | "dark";
 export type HideMode = "all" | "first-word" | "none";
 export type TestMode = "sequential" | "random";
+export type ReciterId = "Husary_64kbps" | "Minshawy_Murattal_128kbps" | "Alafasy_64kbps";
 
 export interface WordToken {
   key: string; // `${surah}:${ayah}:${wordIndex}`
@@ -100,4 +101,5 @@ export interface AppSettings {
   lastPage: number;
   reviewedPages: number[];
   layout: "mushaf" | "large";
+  reciter: ReciterId;
 }

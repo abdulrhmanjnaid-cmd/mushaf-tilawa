@@ -19,6 +19,7 @@ import type {
   MushafPageData,
   PageAyah,
   ProgressStore,
+  ReciterId,
   TestMode,
   ThemeMode,
   WeakSpotRecord,
@@ -26,6 +27,11 @@ import type {
 
 const SETTINGS_KEY = "mushaf-tilawa-settings-v2";
 const PROGRESS_KEY = "mushaf-tilawa-progress-v1";
+const TAFSIR_CACHE_KEY = "mushaf-tilawa-tafsir-v1";
+
+const MAX_HISTORY_DAYS = 365;
+const MAX_WEAK_SPOTS = 400;
+const MAX_TAFSIR_CACHE = 120;
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: "paper",
@@ -36,6 +42,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   lastPage: 1,
   reviewedPages: [],
   layout: "mushaf",
+  reciter: "Husary_64kbps",
 };
 
 const DEFAULT_PROGRESS: ProgressStore = {
@@ -44,6 +51,14 @@ const DEFAULT_PROGRESS: ProgressStore = {
   dailyGoal: 5,
   dailyHistory: {},
 };
+
+function isValidReciter(val: unknown): val is ReciterId {
+  return (
+    val === "Husary_64kbps" ||
+    val === "Minshawy_Murattal_128kbps" ||
+    val === "Alafasy_64kbps"
+  );
+}
 
 function loadSettings(): AppSettings {
   try {
@@ -64,6 +79,7 @@ function loadSettings(): AppSettings {
           : 1,
       reviewedPages: Array.isArray(parsed.reviewedPages) ? parsed.reviewedPages : [],
       layout: parsed.layout === "large" ? "large" : "mushaf",
+      reciter: isValidReciter(parsed.reciter) ? parsed.reciter : "Husary_64kbps",
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -75,6 +91,38 @@ function saveSettings(s: AppSettings): void {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   } catch {
     // ignore storage failures
+  }
+}
+
+function getLocalDateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function pruneProgressStore(store: ProgressStore): void {
+  // 1. Keep at most the last 365 days in dailyHistory
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - MAX_HISTORY_DAYS);
+  const cutoffKey = getLocalDateKey(cutoff);
+  for (const dateKey of Object.keys(store.dailyHistory)) {
+    if (dateKey < cutoffKey) {
+      delete store.dailyHistory[dateKey];
+    }
+  }
+
+  // 2. Cap weakSpots at MAX_WEAK_SPOTS (keep highest count & most recent)
+  const weakKeys = Object.keys(store.weakSpots);
+  if (weakKeys.length > MAX_WEAK_SPOTS) {
+    const sorted = Object.values(store.weakSpots).sort(
+      (a, b) => b.count - a.count || b.lastAt - a.lastAt
+    );
+    const next: Record<string, WeakSpotRecord> = {};
+    for (let i = 0; i < MAX_WEAK_SPOTS; i++) {
+      next[sorted[i].wordKey] = sorted[i];
+    }
+    store.weakSpots = next;
   }
 }
 
@@ -93,7 +141,6 @@ function loadProgress(existingReviewed: number[]): ProgressStore {
       dailyHistory:
         parsed.dailyHistory && typeof parsed.dailyHistory === "object" ? parsed.dailyHistory : {},
     };
-    // Hydrate any legacy reviewedPages that don't yet have metadata
     const now = Date.now();
     for (const p of existingReviewed) {
       const key = String(p);
@@ -101,6 +148,7 @@ function loadProgress(existingReviewed: number[]): ProgressStore {
         store.reviewMeta[key] = { count: 1, lastReviewedAt: now };
       }
     }
+    pruneProgressStore(store);
     return store;
   } catch {
     return { ...DEFAULT_PROGRESS };
@@ -108,6 +156,7 @@ function loadProgress(existingReviewed: number[]): ProgressStore {
 }
 
 function saveProgress(store: ProgressStore): void {
+  pruneProgressStore(store);
   try {
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(store));
   } catch {
@@ -115,11 +164,35 @@ function saveProgress(store: ProgressStore): void {
   }
 }
 
-function getLocalDateKey(date = new Date()): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function loadTafsirCache(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(TAFSIR_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveTafsirCache(cache: Record<string, string>): void {
+  const keys = Object.keys(cache);
+  if (keys.length > MAX_TAFSIR_CACHE) {
+    const excess = keys.length - MAX_TAFSIR_CACHE;
+    for (let i = 0; i < excess; i++) {
+      delete cache[keys[i]];
+    }
+  }
+  try {
+    localStorage.setItem(TAFSIR_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // ignore
+  }
+}
+
+function formatErrorClassLabel(errorClass: string): string {
+  if (errorClass === "manual_flag") return "موضع محدد للمراجعة";
+  return translateErrorClass(errorClass);
 }
 
 function formatRelativeDaysAr(timestamp: number): string {
@@ -139,6 +212,18 @@ function formatDurationAr(ms: number): string {
   const mm = (mins < 10 ? "٠" : "") + toArabicDigits(mins);
   const ss = (secs < 10 ? "٠" : "") + toArabicDigits(secs);
   return `${mm}:${ss}`;
+}
+
+function normalizeArabicForSearch(text: string): string {
+  return text
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -210,11 +295,25 @@ const elBtnResetPage = $<HTMLButtonElement>("btn-reset-page");
 
 const elModalIndex = $<HTMLDivElement>("modal-index");
 const elIndexList = $<HTMLDivElement>("index-list");
+const elIndexTabsRow = $<HTMLDivElement>("index-tabs-row");
+const elInputQuranSearch = $<HTMLInputElement>("input-quran-search");
+const elBtnClearSearch = $<HTMLButtonElement>("btn-clear-search");
 const elInputPageJump = $<HTMLInputElement>("input-page-jump");
 const elWirdLabel = $<HTMLSpanElement>("wird-label");
 const elWirdStreak = $<HTMLSpanElement>("wird-streak");
 const elWirdFill = $<HTMLDivElement>("wird-fill");
 const elTabWeakCount = $<HTMLSpanElement>("tab-weak-count");
+
+const elModalAyah = $<HTMLDivElement>("modal-ayah");
+const elAyahSheetTitle = $<HTMLHeadingElement>("ayah-sheet-title");
+const elAyahSheetText = $<HTMLDivElement>("ayah-sheet-text");
+const elBtnAyahPlay = $<HTMLButtonElement>("btn-ayah-play");
+const elAyahAudioStatus = $<HTMLDivElement>("ayah-audio-status");
+const elBtnAyahTafsir = $<HTMLButtonElement>("btn-ayah-tafsir");
+const elAyahTafsirBox = $<HTMLDivElement>("ayah-tafsir-box");
+const elBtnAyahToggleReveal = $<HTMLButtonElement>("btn-ayah-toggle-reveal");
+const elBtnAyahToggleWeak = $<HTMLButtonElement>("btn-ayah-toggle-weak");
+const elBtnAyahCopy = $<HTMLButtonElement>("btn-ayah-copy");
 
 const elModalSettings = $<HTMLDivElement>("modal-settings");
 const elModalTest = $<HTMLDivElement>("modal-test");
@@ -239,6 +338,7 @@ const elBtnPreloadModel = $<HTMLButtonElement>("btn-preload-model");
 // App State
 const settings: AppSettings = loadSettings();
 const progress: ProgressStore = loadProgress(settings.reviewedPages);
+const tafsirCache: Record<string, string> = loadTafsirCache();
 const tilawa = new TilawaController();
 let repo: QuranRepository | null = null;
 let currentPage: MushafPageData | null = null;
@@ -251,6 +351,26 @@ let reviewedSortMode: "due" | "order" = "due";
 let toastTimer: number | null = null;
 let wakeLock: WakeLockSentinel | null = null;
 let renderVersion = 0;
+
+// Search Index State (lazy-built in memory, 100% offline)
+interface SearchableAyah {
+  surah: number;
+  ayah: number;
+  page: number;
+  surahNameUi: string;
+  displayText: string;
+  normalizedText: string;
+  firstWordKey: string;
+}
+let searchIndex: SearchableAyah[] | null = null;
+let searchDebounceTimer: number | null = null;
+
+// Long-Press Ayah Action Sheet & Audio State
+let selectedAyahRef: { surah: number; ayah: number; page: number; firstWordKey: string; text: string; surahNameUi: string } | null = null;
+let suppressNextWordClick = false;
+let ayahAudio: HTMLAudioElement | null = null;
+let ayahRepeatTarget = 1;
+let ayahRepeatPlayed = 0;
 
 // Test & Session State
 let testRange: { from: number; to: number; mode: TestMode } | null = null;
@@ -305,6 +425,286 @@ function setStatus(text: string, dotClass: "" | "listening" | "locked" | "warn" 
   elStatusDot.className = `status-dot ${dotClass}`.trim();
 }
 
+function buildSearchIndex(): SearchableAyah[] {
+  if (searchIndex) return searchIndex;
+  if (!repo) return [];
+  const items: SearchableAyah[] = [];
+  const seen = new Set<string>();
+  for (let p = 1; p <= 604; p++) {
+    const pageData = repo.pages.get(p);
+    if (!pageData) continue;
+    for (const ay of pageData.ayahs) {
+      const id = `${ay.surah}:${ay.ayah}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const displayText = ay.words.map((w) => w.text).join(" ");
+      items.push({
+        surah: ay.surah,
+        ayah: ay.ayah,
+        page: ay.page,
+        surahNameUi: cleanSurahNameUi(ay.surahName),
+        displayText,
+        normalizedText: normalizeArabicForSearch(displayText),
+        firstWordKey: ay.words[0]?.key ?? `${ay.surah}:${ay.ayah}:1`,
+      });
+    }
+  }
+  searchIndex = items;
+  return items;
+}
+
+function getFullAyahDetails(surah: number, ayah: number): {
+  surah: number;
+  ayah: number;
+  page: number;
+  firstWordKey: string;
+  text: string;
+  surahNameUi: string;
+} | null {
+  if (!repo) return null;
+  const page = repo.getPageForAyah(surah, ayah) ?? currentPage?.pageNumber ?? 1;
+  const words: string[] = [];
+  let firstWordKey = `${surah}:${ayah}:1`;
+  let foundFirst = false;
+
+  // An ayah can occasionally span two consecutive pages
+  for (const p of [page, page + 1]) {
+    const pageData = repo.pages.get(p);
+    if (!pageData) continue;
+    const ayObj = pageData.ayahs.find((a) => a.surah === surah && a.ayah === ayah);
+    if (ayObj) {
+      for (const w of ayObj.words) {
+        if (!foundFirst) {
+          firstWordKey = w.key;
+          foundFirst = true;
+        }
+        words.push(w.text);
+      }
+    }
+  }
+  if (words.length === 0) return null;
+  const rawName = repo.surahNames.get(surah) ?? `سورة ${toArabicDigits(surah)}`;
+  return {
+    surah,
+    ayah,
+    page,
+    firstWordKey,
+    text: words.join(" "),
+    surahNameUi: cleanSurahNameUi(rawName),
+  };
+}
+
+function stopAyahAudio(): void {
+  if (ayahAudio) {
+    ayahAudio.onended = null;
+    ayahAudio.onerror = null;
+    ayahAudio.pause();
+    ayahAudio.src = "";
+    ayahAudio = null;
+  }
+  ayahRepeatPlayed = 0;
+  elBtnAyahPlay.classList.remove("is-playing");
+  elBtnAyahPlay.textContent = "استماع للآية";
+  elAyahAudioStatus.classList.add("hidden");
+}
+
+function buildEveryAyahUrl(reciter: ReciterId, surah: number, ayah: number): string {
+  const sss = String(surah).padStart(3, "0");
+  const aaa = String(ayah).padStart(3, "0");
+  return `https://everyayah.com/data/${reciter}/${sss}${aaa}.mp3`;
+}
+
+async function toggleAyahAudio(): Promise<void> {
+  if (!selectedAyahRef) return;
+  if (ayahAudio) {
+    stopAyahAudio();
+    return;
+  }
+
+  // Avoid microphone echo if recitation tracking is active
+  if (tilawa.isListening) {
+    await stopListening(true);
+  }
+
+  const url = buildEveryAyahUrl(settings.reciter, selectedAyahRef.surah, selectedAyahRef.ayah);
+  ayahRepeatPlayed = 1;
+  const audio = new Audio(url);
+  ayahAudio = audio;
+
+  const updatePlayingLabel = () => {
+    elBtnAyahPlay.classList.add("is-playing");
+    elBtnAyahPlay.textContent =
+      ayahRepeatTarget > 1
+        ? `إيقاف (${toArabicDigits(ayahRepeatPlayed)} / ${toArabicDigits(ayahRepeatTarget)})`
+        : "إيقاف التلاوة";
+  };
+
+  updatePlayingLabel();
+  elAyahAudioStatus.textContent = "جاري تشغيل التلاوة...";
+  elAyahAudioStatus.classList.remove("hidden");
+
+  audio.onplaying = () => {
+    elAyahAudioStatus.classList.add("hidden");
+  };
+
+  audio.onended = () => {
+    if (ayahAudio !== audio) return;
+    if (ayahRepeatPlayed < ayahRepeatTarget) {
+      ayahRepeatPlayed++;
+      updatePlayingLabel();
+      audio.currentTime = 0;
+      void audio.play().catch(() => {
+        stopAyahAudio();
+      });
+    } else {
+      stopAyahAudio();
+    }
+  };
+
+  audio.onerror = () => {
+    if (ayahAudio !== audio) return;
+    stopAyahAudio();
+    elAyahAudioStatus.textContent = "تعذّر تشغيل الصوت — تأكد من الاتصال بالإنترنت.";
+    elAyahAudioStatus.classList.remove("hidden");
+  };
+
+  try {
+    await audio.play();
+  } catch {
+    if (ayahAudio === audio) {
+      stopAyahAudio();
+      elAyahAudioStatus.textContent = "تعذّر تشغيل الصوت — تأكد من الاتصال بالإنترنت.";
+      elAyahAudioStatus.classList.remove("hidden");
+    }
+  }
+}
+
+async function loadAyahTafsir(): Promise<void> {
+  if (!selectedAyahRef) return;
+  const key = `${selectedAyahRef.surah}:${selectedAyahRef.ayah}`;
+  elAyahTafsirBox.classList.remove("hidden");
+
+  if (tafsirCache[key]) {
+    elAyahTafsirBox.textContent = tafsirCache[key];
+    return;
+  }
+
+  elAyahTafsirBox.textContent = "جاري تحميل التفسير الميسّر...";
+  elBtnAyahTafsir.disabled = true;
+  try {
+    const res = await fetch(
+      `https://api.alquran.cloud/v1/ayah/${selectedAyahRef.surah}:${selectedAyahRef.ayah}/ar.muyassar`
+    );
+    if (!res.ok) throw new Error("HTTP error");
+    const json = (await res.json()) as { data?: { text?: string } };
+    const text = json.data?.text?.trim();
+    if (!text) throw new Error("Empty tafsir");
+    tafsirCache[key] = text;
+    saveTafsirCache(tafsirCache);
+    elAyahTafsirBox.textContent = text;
+  } catch {
+    elAyahTafsirBox.textContent = "تعذّر تحميل التفسير الميسّر — يتطلب اتصالاً بالإنترنت في أول عرض للآية.";
+  } finally {
+    elBtnAyahTafsir.disabled = false;
+  }
+}
+
+function updateAyahSheetActionButtons(): void {
+  if (!selectedAyahRef) return;
+  const sStr = String(selectedAyahRef.surah);
+  const aStr = String(selectedAyahRef.ayah);
+  const ayahEls = Array.from(elMushafContent.querySelectorAll<HTMLSpanElement>(".word-token")).filter(
+    (el) => el.dataset.surah === sStr && el.dataset.ayah === aStr && el.dataset.key
+  );
+  const allRevealed =
+    ayahEls.length > 0 && ayahEls.every((el) => el.dataset.key && revealedKeys.has(el.dataset.key));
+  elBtnAyahToggleReveal.textContent = allRevealed ? "إخفاء الآية" : "إظهار الآية";
+
+  const isFlagged = Boolean(progress.weakSpots[selectedAyahRef.firstWordKey]);
+  elBtnAyahToggleWeak.textContent = isFlagged ? "إزالة من التثبيت" : "إضافة للتثبيت";
+  elBtnAyahToggleWeak.classList.toggle("active", isFlagged);
+}
+
+function openAyahActionSheet(surah: number, ayah: number): void {
+  const details = getFullAyahDetails(surah, ayah);
+  if (!details) return;
+  stopAyahAudio();
+  selectedAyahRef = details;
+
+  elAyahSheetTitle.textContent = `${details.surahNameUi} · آية ${toArabicDigits(details.ayah)}`;
+  elAyahSheetText.textContent = `${details.text} ﴿${toArabicDigits(details.ayah)}﴾`;
+
+  // Sync reciter selector
+  document.querySelectorAll<HTMLButtonElement>("#ayah-reciter-selector .seg-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.reciter === settings.reciter);
+  });
+
+  // Reset tafsir box (show immediately if already cached!)
+  const cacheKey = `${surah}:${ayah}`;
+  if (tafsirCache[cacheKey]) {
+    elAyahTafsirBox.textContent = tafsirCache[cacheKey];
+    elAyahTafsirBox.classList.remove("hidden");
+  } else {
+    elAyahTafsirBox.textContent = "";
+    elAyahTafsirBox.classList.add("hidden");
+  }
+
+  updateAyahSheetActionButtons();
+  openModal(elModalAyah);
+}
+
+function attachLongPressHandlers(el: HTMLElement, surah: number, ayah: number): void {
+  let pressTimer: number | null = null;
+  let startX = 0;
+  let startY = 0;
+
+  const cancel = () => {
+    if (pressTimer !== null) {
+      window.clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+  };
+
+  el.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length !== 1) return;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      cancel();
+      pressTimer = window.setTimeout(() => {
+        pressTimer = null;
+        suppressNextWordClick = true;
+        openAyahActionSheet(surah, ayah);
+        window.setTimeout(() => {
+          suppressNextWordClick = false;
+        }, 400);
+      }, 460);
+    },
+    { passive: true }
+  );
+
+  el.addEventListener(
+    "touchmove",
+    (e) => {
+      if (pressTimer === null || e.touches.length !== 1) return;
+      const dx = Math.abs(e.touches[0].clientX - startX);
+      const dy = Math.abs(e.touches[0].clientY - startY);
+      if (dx > 10 || dy > 10) cancel();
+    },
+    { passive: true }
+  );
+
+  el.addEventListener("touchend", cancel, { passive: true });
+  el.addEventListener("touchcancel", cancel, { passive: true });
+
+  el.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    cancel();
+    openAyahActionSheet(surah, ayah);
+  });
+}
+
 function computeStreakDays(): number {
   let streak = 0;
   const cursor = new Date();
@@ -318,7 +718,7 @@ function computeStreakDays(): number {
     cursor.setDate(cursor.getDate() - 1);
   }
 
-  for (let i = 0; i < 365; i++) {
+  for (let i = 0; i < MAX_HISTORY_DAYS; i++) {
     const key = getLocalDateKey(cursor);
     if ((progress.dailyHistory[key]?.length ?? 0) > 0) {
       streak++;
@@ -368,7 +768,9 @@ function updateWirdAndWeakBadges(): void {
 
   elWirdLabel.textContent = `الورد اليومي: ${toArabicDigits(doneToday)} / ${toArabicDigits(goal)} صفحات`;
   elWirdStreak.textContent =
-    streak > 0 ? `سلسلة: ${toArabicDigits(streak)} ${streak === 1 ? "يوم" : streak <= 10 ? "أيام" : "يوماً"}` : "ابدأ وردك اليوم";
+    streak > 0
+      ? `سلسلة: ${toArabicDigits(streak)} ${streak === 1 ? "يوم" : streak <= 10 ? "أيام" : "يوماً"}`
+      : "ابدأ وردك اليوم";
   elWirdFill.style.width = `${pct}%`;
   elDailyGoalVal.textContent = toArabicDigits(goal);
 
@@ -560,9 +962,9 @@ function renderWordStates(): void {
     el.classList.toggle("weak-spot-word", Boolean(savedWeak));
 
     if (mistake) {
-      el.title = translateErrorClass(mistake.errorClass);
+      el.title = formatErrorClassLabel(mistake.errorClass);
     } else if (savedWeak) {
-      el.title = `موضع تثبيت (${translateErrorClass(savedWeak.errorClass)})`;
+      el.title = `موضع تثبيت (${formatErrorClassLabel(savedWeak.errorClass)})`;
     } else {
       el.removeAttribute("title");
     }
@@ -586,12 +988,15 @@ function createWordElement(
   span.textContent = displayRaw;
 
   span.addEventListener("click", () => {
+    if (suppressNextWordClick) return;
     if (!revealedKeys.has(key)) {
       revealedKeys.add(key);
       activeWordKey = key;
       renderWordStates();
     }
   });
+
+  attachLongPressHandlers(span, surah, ayah);
   return span;
 }
 
@@ -637,6 +1042,13 @@ function renderLinesDom(lines: MushafLine[], pageNumber: number): DocumentFragme
         const ayahEnd = document.createElement("span");
         ayahEnd.className = "ayah-number";
         ayahEnd.textContent = toArabicDigits(item.ayahNumber);
+        if (item.surah) {
+          attachLongPressHandlers(ayahEnd, item.surah, item.ayahNumber);
+          ayahEnd.addEventListener("click", () => {
+            if (suppressNextWordClick) return;
+            openAyahActionSheet(item.surah!, item.ayahNumber!);
+          });
+        }
         row.appendChild(ayahEnd);
       }
     }
@@ -687,6 +1099,11 @@ function renderFallbackFlowDom(data: MushafPageData): DocumentFragment {
     const ayahEnd = document.createElement("span");
     ayahEnd.className = "ayah-number";
     ayahEnd.textContent = `﴿${toArabicDigits(ay.ayah)}﴾`;
+    attachLongPressHandlers(ayahEnd, ay.surah, ay.ayah);
+    ayahEnd.addEventListener("click", () => {
+      if (suppressNextWordClick) return;
+      openAyahActionSheet(ay.surah, ay.ayah);
+    });
     currentParagraph.appendChild(ayahEnd);
     currentParagraph.appendChild(document.createTextNode(" "));
   }
@@ -957,7 +1374,7 @@ function showSessionSummary(session: ActiveSession, title: string): void {
       btn.innerHTML = `
         <div class="weak-word-line">
           <span class="weak-word-text">${info.wordText || "كلمة"}</span>
-          <span class="weak-err-pill">${translateErrorClass(m.errorClass)}</span>
+          <span class="weak-err-pill">${formatErrorClassLabel(m.errorClass)}</span>
         </div>
         <span class="weak-meta">${info.surahName} · آية ${toArabicDigits(m.ayah)} (ص ${toArabicDigits(info.page)})</span>
       `;
@@ -1006,7 +1423,6 @@ function pickRandomPromptInRange(from: number, to: number): boolean {
   applyHideMode("all", false);
   renderPage(chosen.page, false);
 
-  // Reveal ONLY the first 2 words of the randomly selected ayah as a memory prompt
   const promptWords = chosen.words.slice(0, Math.min(2, chosen.words.length));
   for (const w of promptWords) {
     revealedKeys.add(w.key);
@@ -1070,6 +1486,7 @@ async function stopListening(suppressSummary = false): Promise<void> {
 
 async function startListeningSession(): Promise<void> {
   if (!currentPage) return;
+  stopAyahAudio();
 
   elBtnMic.classList.add("recording");
   elBtnMic.setAttribute("aria-label", "إيقاف التلاوة");
@@ -1123,7 +1540,7 @@ async function startListeningSession(): Promise<void> {
         recordWeakSpot(mistake);
         revealedKeys.add(mistake.wordKey);
         renderWordStates();
-        showToast(`${translateErrorClass(mistake.errorClass)} في الآية ${toArabicDigits(mistake.ayah)}`);
+        showToast(`${formatErrorClassLabel(mistake.errorClass)} في الآية ${toArabicDigits(mistake.ayah)}`);
       }
     },
     onMistakeResolved: (id) => {
@@ -1186,6 +1603,9 @@ async function navigateToPage(pageNum: number): Promise<void> {
 }
 
 function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void {
+  elInputQuranSearch.value = "";
+  elBtnClearSearch.classList.add("hidden");
+  elIndexTabsRow.classList.remove("hidden");
   currentIndexTab = tab;
   document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === tab);
@@ -1195,8 +1615,63 @@ function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void
   openModal(elModalIndex);
 }
 
+function renderSearchResults(rawQuery: string): void {
+  const normQuery = normalizeArabicForSearch(rawQuery);
+  elIndexList.innerHTML = "";
+
+  if (normQuery.length < 2) {
+    elIndexTabsRow.classList.remove("hidden");
+    renderIndexList();
+    return;
+  }
+
+  elIndexTabsRow.classList.add("hidden");
+  const all = buildSearchIndex();
+  const matches: SearchableAyah[] = [];
+  for (const item of all) {
+    if (item.normalizedText.includes(normQuery)) {
+      matches.push(item);
+    }
+  }
+
+  if (matches.length === 0) {
+    elIndexList.innerHTML =
+      '<div class="empty-index">لم يُعثر على آيات مطابقة. جرّب كتابة كلمتين من الآية بدون تشكيل.</div>';
+    return;
+  }
+
+  const MAX_SHOW = 40;
+  const countBar = document.createElement("div");
+  countBar.className = "search-count-bar";
+  countBar.textContent =
+    matches.length > MAX_SHOW
+      ? `عرض أول ${toArabicDigits(MAX_SHOW)} نتيجة من أصل ${toArabicDigits(matches.length)}`
+      : `نتائج البحث: ${toArabicDigits(matches.length)}`;
+  elIndexList.appendChild(countBar);
+
+  for (const m of matches.slice(0, MAX_SHOW)) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "search-result-row";
+    btn.innerHTML = `
+      <span class="search-result-ayah">${m.displayText}</span>
+      <span class="search-result-meta">${m.surahNameUi} · آية ${toArabicDigits(m.ayah)} · ص ${toArabicDigits(m.page)}</span>
+    `;
+    btn.addEventListener("click", () => {
+      closeModal(elModalIndex);
+      jumpToWordAndPulse(m.page, m.firstWordKey, true);
+    });
+    elIndexList.appendChild(btn);
+  }
+}
+
 function renderIndexList(): void {
   if (!repo) return;
+  if (elInputQuranSearch.value.trim().length >= 2) {
+    renderSearchResults(elInputQuranSearch.value);
+    return;
+  }
+  elIndexTabsRow.classList.remove("hidden");
   elIndexList.innerHTML = "";
 
   if (currentIndexTab === "surahs") {
@@ -1245,7 +1720,6 @@ function renderIndexList(): void {
       return;
     }
 
-    // Sub-filter bar (Due first vs Mushaf order)
     const filterBar = document.createElement("div");
     filterBar.className = "index-subfilter";
     filterBar.innerHTML = `
@@ -1315,7 +1789,7 @@ function renderIndexList(): void {
   );
   if (weakList.length === 0) {
     elIndexList.innerHTML =
-      '<div class="empty-index">لا توجد مواضع تثبيت محفوظة حالياً. تُسجَّل هنا تلقائياً أي كلمة تتعثّر فيها أثناء التلاوة لتعود إليها بسهولة.</div>';
+      '<div class="empty-index">لا توجد مواضع تثبيت محفوظة حالياً. تُسجَّل هنا تلقائياً أخطاء التلاوة أو أي آية تضيفها بالضغط المطوّل.</div>';
     return;
   }
 
@@ -1326,7 +1800,7 @@ function renderIndexList(): void {
       <button type="button" class="weak-jump-btn">
         <span class="weak-word-line">
           <span class="weak-word-text">${w.wordText || "موضع"}</span>
-          <span class="weak-err-pill">${translateErrorClass(w.errorClass)}</span>
+          <span class="weak-err-pill">${formatErrorClassLabel(w.errorClass)}</span>
           ${w.count > 1 ? `<span class="weak-count-pill">×${toArabicDigits(w.count)}</span>` : ""}
         </span>
         <span class="weak-meta">${w.surahName} · آية ${toArabicDigits(w.ayah)} · ص ${toArabicDigits(w.page)} · ${formatRelativeDaysAr(w.lastAt)}</span>
@@ -1508,6 +1982,7 @@ function bindEvents(): void {
     updateProgressAndBadges();
   });
 
+  // ===== الفهرس والبحث الفوري دون إنترنت =====
   const openIndex = () => {
     updateWirdAndWeakBadges();
     openModal(elModalIndex);
@@ -1520,6 +1995,23 @@ function bindEvents(): void {
   });
   elModalIndex.addEventListener("click", (e) => {
     if (e.target === elModalIndex) closeModal(elModalIndex);
+  });
+
+  elInputQuranSearch.addEventListener("input", () => {
+    const val = elInputQuranSearch.value;
+    elBtnClearSearch.classList.toggle("hidden", val.length === 0);
+    if (searchDebounceTimer !== null) window.clearTimeout(searchDebounceTimer);
+    searchDebounceTimer = window.setTimeout(() => {
+      renderSearchResults(val);
+    }, 90);
+  });
+
+  elBtnClearSearch.addEventListener("click", () => {
+    elInputQuranSearch.value = "";
+    elBtnClearSearch.classList.add("hidden");
+    elIndexTabsRow.classList.remove("hidden");
+    renderIndexList();
+    elInputQuranSearch.focus();
   });
 
   $<HTMLButtonElement>("btn-page-jump").addEventListener("click", () => {
@@ -1543,6 +2035,112 @@ function bindEvents(): void {
     });
   });
 
+  // ===== ورقة خيارات الآية (الضغط المطوّل) =====
+  const closeAyahSheet = () => {
+    stopAyahAudio();
+    closeModal(elModalAyah);
+  };
+  $<HTMLButtonElement>("close-ayah").addEventListener("click", closeAyahSheet);
+  elModalAyah.addEventListener("click", (e) => {
+    if (e.target === elModalAyah) closeAyahSheet();
+  });
+
+  elBtnAyahPlay.addEventListener("click", () => {
+    void toggleAyahAudio();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("#ayah-repeat-selector .filter-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const rep = Number(btn.dataset.repeat);
+      ayahRepeatTarget = rep === 3 || rep === 5 ? rep : 1;
+      document
+        .querySelectorAll<HTMLButtonElement>("#ayah-repeat-selector .filter-pill")
+        .forEach((b) => b.classList.toggle("active", Number(b.dataset.repeat) === ayahRepeatTarget));
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("#ayah-reciter-selector .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const rec = btn.dataset.reciter;
+      if (!isValidReciter(rec)) return;
+      settings.reciter = rec;
+      saveSettings(settings);
+      document
+        .querySelectorAll<HTMLButtonElement>("#ayah-reciter-selector .seg-btn")
+        .forEach((b) => b.classList.toggle("active", b.dataset.reciter === rec));
+      if (ayahAudio) {
+        stopAyahAudio();
+        void toggleAyahAudio();
+      }
+    });
+  });
+
+  elBtnAyahTafsir.addEventListener("click", () => {
+    void loadAyahTafsir();
+  });
+
+  elBtnAyahToggleReveal.addEventListener("click", () => {
+    if (!selectedAyahRef) return;
+    const sStr = String(selectedAyahRef.surah);
+    const aStr = String(selectedAyahRef.ayah);
+    const ayahEls = Array.from(elMushafContent.querySelectorAll<HTMLSpanElement>(".word-token")).filter(
+      (el) => el.dataset.surah === sStr && el.dataset.ayah === aStr && el.dataset.key
+    );
+    const allRevealed =
+      ayahEls.length > 0 && ayahEls.every((el) => el.dataset.key && revealedKeys.has(el.dataset.key));
+
+    for (const el of ayahEls) {
+      if (!el.dataset.key) continue;
+      if (allRevealed) {
+        revealedKeys.delete(el.dataset.key);
+      } else {
+        revealedKeys.add(el.dataset.key);
+      }
+    }
+    renderWordStates();
+    updateAyahSheetActionButtons();
+  });
+
+  elBtnAyahToggleWeak.addEventListener("click", () => {
+    if (!selectedAyahRef) return;
+    const key = selectedAyahRef.firstWordKey;
+    if (progress.weakSpots[key]) {
+      delete progress.weakSpots[key];
+      showToast("تمت إزالة الآية من مواضع التثبيت");
+    } else {
+      const firstWord = selectedAyahRef.text.split(/\s+/)[0] ?? "";
+      progress.weakSpots[key] = {
+        wordKey: key,
+        surah: selectedAyahRef.surah,
+        ayah: selectedAyahRef.ayah,
+        word: 1,
+        page: selectedAyahRef.page,
+        wordText: firstWord,
+        surahName: selectedAyahRef.surahNameUi,
+        errorClass: "manual_flag",
+        count: 1,
+        lastAt: Date.now(),
+      };
+      showToast("تمت إضافة الآية إلى مواضع التثبيت");
+    }
+    saveProgress(progress);
+    updateWirdAndWeakBadges();
+    renderWordStates();
+    updateAyahSheetActionButtons();
+  });
+
+  elBtnAyahCopy.addEventListener("click", async () => {
+    if (!selectedAyahRef) return;
+    const formatted = `﴿${selectedAyahRef.text}﴾ [${selectedAyahRef.surahNameUi}: ${toArabicDigits(selectedAyahRef.ayah)}]`;
+    try {
+      await navigator.clipboard.writeText(formatted);
+      showToast("تم نسخ نص الآية");
+    } catch {
+      showToast("تعذّر النسخ على هذا المتصفح", true);
+    }
+  });
+
+  // ===== الإعدادات =====
   $<HTMLButtonElement>("btn-settings").addEventListener("click", () => {
     updateWirdAndWeakBadges();
     openModal(elModalSettings);
@@ -1555,7 +2153,6 @@ function bindEvents(): void {
     if (e.target === elModalSettings) closeModal(elModalSettings);
   });
 
-  // ===== هدف الورد اليومي =====
   $<HTMLButtonElement>("btn-goal-dec").addEventListener("click", () => {
     progress.dailyGoal = Math.max(1, progress.dailyGoal - 1);
     saveProgress(progress);
@@ -1567,7 +2164,6 @@ function bindEvents(): void {
     updateWirdAndWeakBadges();
   });
 
-  // ===== تخطيط الصفحة =====
   document.querySelectorAll<HTMLButtonElement>("#layout-selector .seg-btn").forEach((btn) => {
     btn.addEventListener("click", () =>
       applyLayout(btn.dataset.layoutVal === "large" ? "large" : "mushaf")

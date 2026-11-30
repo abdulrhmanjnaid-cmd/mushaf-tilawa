@@ -165,15 +165,22 @@
           </div>
         </div>
 
-        <div class="jump-bar">
-          <label for="input-page-jump">انتقال سريع لصفحة (1 - 604):</label>
-          <div class="jump-controls">
-            <input id="input-page-jump" type="number" min="1" max="604" inputmode="numeric" placeholder="رقم الصفحة" />
+        <div class="search-jump-bar">
+          <div class="search-input-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="20" y1="20" x2="16.2" y2="16.2" />
+            </svg>
+            <input id="input-quran-search" type="search" placeholder="ابحث في آيات المصحف دون إنترنت..." autocomplete="off" />
+            <button id="btn-clear-search" class="clear-search-btn hidden" type="button" aria-label="مسح البحث">✕</button>
+          </div>
+          <div class="jump-inline">
+            <input id="input-page-jump" type="number" min="1" max="604" inputmode="numeric" placeholder="ص ١-٦٠٤" />
             <button id="btn-page-jump" type="button" class="primary-small-btn">انتقال</button>
           </div>
         </div>
 
-        <div class="tabs-row tabs-4">
+        <div id="index-tabs-row" class="tabs-row tabs-4">
           <button class="tab-btn active" data-tab="surahs" type="button">السور</button>
           <button class="tab-btn" data-tab="juzs" type="button">الأجزاء</button>
           <button class="tab-btn" data-tab="reviewed" type="button">المُراجعة</button>
@@ -181,6 +188,46 @@
         </div>
 
         <div id="index-list" class="index-list"></div>
+      </div>
+    </div>
+
+    <div id="modal-ayah" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="خيارات الآية">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h2 id="ayah-sheet-title">سورة الفاتحة · آية ١</h2>
+          <button id="close-ayah" class="close-btn" type="button" aria-label="إغلاق">✕</button>
+        </div>
+        <div class="settings-body">
+          <div id="ayah-sheet-text" class="ayah-sheet-text"></div>
+
+          <div class="ayah-audio-card">
+            <div class="ayah-audio-top">
+              <button id="btn-ayah-play" type="button" class="primary-small-btn ayah-play-btn">استماع للآية</button>
+              <div class="ayah-repeat-pills" id="ayah-repeat-selector">
+                <button type="button" data-repeat="1" class="filter-pill active">×١</button>
+                <button type="button" data-repeat="3" class="filter-pill">×٣</button>
+                <button type="button" data-repeat="5" class="filter-pill">×٥</button>
+              </div>
+            </div>
+            <div class="segmented" id="ayah-reciter-selector">
+              <button type="button" data-reciter="Husary_64kbps" class="seg-btn active">الحصري</button>
+              <button type="button" data-reciter="Minshawy_Murattal_128kbps" class="seg-btn">المنشاوي</button>
+              <button type="button" data-reciter="Alafasy_64kbps" class="seg-btn">العفاسي</button>
+            </div>
+            <div id="ayah-audio-status" class="setting-hint hidden"></div>
+          </div>
+
+          <div class="ayah-tafsir-wrap">
+            <button id="btn-ayah-tafsir" type="button" class="secondary-full-btn">عرض التفسير الميسّر</button>
+            <div id="ayah-tafsir-box" class="ayah-tafsir-box hidden"></div>
+          </div>
+
+          <div class="ayah-quick-actions">
+            <button id="btn-ayah-toggle-reveal" type="button" class="seg-btn">إظهار الآية</button>
+            <button id="btn-ayah-toggle-weak" type="button" class="seg-btn">إضافة للتثبيت</button>
+            <button id="btn-ayah-copy" type="button" class="seg-btn">نسخ الآية</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -336,7 +383,8 @@
             <a href="https://tilawa.dev/" target="_blank" rel="noopener">Tilawa</a>
             (رخصة MIT)، وتخطيط صفحات المصحف عبر
             <a href="https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/verses-by-page-number/" target="_blank" rel="noopener">Quran.com API</a>
-            و<a href="https://alquran.cloud/api" target="_blank" rel="noopener">AlQuran Cloud</a>.
+            و<a href="https://alquran.cloud/api" target="_blank" rel="noopener">AlQuran Cloud</a>
+            والاستماع عبر <a href="https://everyayah.com/" target="_blank" rel="noopener">EveryAyah</a>.
           </div>
         </div>
       </div>
