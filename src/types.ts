@@ -1,5 +1,6 @@
 export type ThemeMode = "paper" | "light" | "dark";
 export type HideMode = "all" | "first-word" | "none";
+export type TestMode = "sequential" | "random";
 
 export interface WordToken {
   key: string; // `${surah}:${ayah}:${wordIndex}`
@@ -63,6 +64,31 @@ export interface MistakeItem {
   ayah: number;
   word: number;
   errorClass: string;
+}
+
+export interface WeakSpotRecord {
+  wordKey: string;
+  surah: number;
+  ayah: number;
+  word: number;
+  page: number;
+  wordText: string;
+  surahName: string;
+  errorClass: string;
+  count: number;
+  lastAt: number;
+}
+
+export interface PageReviewMeta {
+  count: number;
+  lastReviewedAt: number;
+}
+
+export interface ProgressStore {
+  weakSpots: Record<string, WeakSpotRecord>;
+  reviewMeta: Record<string, PageReviewMeta>;
+  dailyGoal: number;
+  dailyHistory: Record<string, number[]>;
 }
 
 export interface AppSettings {

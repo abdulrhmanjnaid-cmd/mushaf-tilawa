@@ -17,10 +17,15 @@ import type {
   MistakeItem,
   MushafLine,
   MushafPageData,
+  PageAyah,
+  ProgressStore,
+  TestMode,
   ThemeMode,
+  WeakSpotRecord,
 } from "./types";
 
 const SETTINGS_KEY = "mushaf-tilawa-settings-v2";
+const PROGRESS_KEY = "mushaf-tilawa-progress-v1";
 
 const DEFAULT_SETTINGS: AppSettings = {
   theme: "paper",
@@ -33,6 +38,13 @@ const DEFAULT_SETTINGS: AppSettings = {
   layout: "mushaf",
 };
 
+const DEFAULT_PROGRESS: ProgressStore = {
+  weakSpots: {},
+  reviewMeta: {},
+  dailyGoal: 5,
+  dailyHistory: {},
+};
+
 function loadSettings(): AppSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -40,10 +52,9 @@ function loadSettings(): AppSettings {
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
     return {
       theme: parsed.theme === "dark" || parsed.theme === "light" ? parsed.theme : "paper",
-      hideMode:
-        parsed.hideMode === "none" ? "none" : "all",
+      hideMode: parsed.hideMode === "none" ? "none" : "all",
       fontSize:
-        typeof parsed.fontSize === "number" ? Math.min(36, Math.max(17, parsed.fontSize)) : 24,
+        typeof parsed.fontSize === "number" ? Math.min(46, Math.max(17, parsed.fontSize)) : 24,
       showMistakes: typeof parsed.showMistakes === "boolean" ? parsed.showMistakes : true,
       lockToCurrentPage:
         typeof parsed.lockToCurrentPage === "boolean" ? parsed.lockToCurrentPage : false,
@@ -59,12 +70,75 @@ function loadSettings(): AppSettings {
   }
 }
 
-function saveSettings(settings: AppSettings): void {
+function saveSettings(s: AppSettings): void {
   try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   } catch {
     // ignore storage failures
   }
+}
+
+function loadProgress(existingReviewed: number[]): ProgressStore {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Partial<ProgressStore>) : {};
+    const store: ProgressStore = {
+      weakSpots: parsed.weakSpots && typeof parsed.weakSpots === "object" ? parsed.weakSpots : {},
+      reviewMeta:
+        parsed.reviewMeta && typeof parsed.reviewMeta === "object" ? parsed.reviewMeta : {},
+      dailyGoal:
+        typeof parsed.dailyGoal === "number"
+          ? Math.min(20, Math.max(1, Math.round(parsed.dailyGoal)))
+          : 5,
+      dailyHistory:
+        parsed.dailyHistory && typeof parsed.dailyHistory === "object" ? parsed.dailyHistory : {},
+    };
+    // Hydrate any legacy reviewedPages that don't yet have metadata
+    const now = Date.now();
+    for (const p of existingReviewed) {
+      const key = String(p);
+      if (!store.reviewMeta[key]) {
+        store.reviewMeta[key] = { count: 1, lastReviewedAt: now };
+      }
+    }
+    return store;
+  } catch {
+    return { ...DEFAULT_PROGRESS };
+  }
+}
+
+function saveProgress(store: ProgressStore): void {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(store));
+  } catch {
+    // ignore storage failures
+  }
+}
+
+function getLocalDateKey(date = new Date()): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatRelativeDaysAr(timestamp: number): string {
+  const diffMs = Math.max(0, Date.now() - timestamp);
+  const days = Math.floor(diffMs / 86_400_000);
+  if (days === 0) return "اليوم";
+  if (days === 1) return "أمس";
+  if (days === 2) return "منذ يومين";
+  if (days <= 10) return `منذ ${toArabicDigits(days)} أيام`;
+  return `منذ ${toArabicDigits(days)} يوماً`;
+}
+
+function formatDurationAr(ms: number): string {
+  const totalSec = Math.max(1, Math.round(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  const mm = String(mins).padStart(2, "0");
+  const ss = String(secs).padStart(2, "0");
+  return `${toArabicDigits(mm)}:${toArabicDigits(ss)}`;
 }
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -74,7 +148,7 @@ const elMetaSub = $<HTMLSpanElement>("meta-sub");
 const elStatusDot = $<HTMLSpanElement>("status-dot");
 const elStatusText = $<HTMLSpanElement>("status-text");
 const elProgressCounter = $<HTMLSpanElement>("progress-counter");
-const elMistakeBadge = $<HTMLSpanElement>("mistake-badge");
+const elMistakeBadge = $<HTMLButtonElement>("mistake-badge");
 const elDownloadBanner = $<HTMLDivElement>("download-banner");
 const elDownloadLabel = $<HTMLSpanElement>("download-label");
 const elDownloadPct = $<HTMLSpanElement>("download-pct");
@@ -115,12 +189,12 @@ function closeModal(modal: HTMLElement): void {
 
 function animatePageTurn(direction: "next" | "prev" | "fade"): void {
   elPageFrame.classList.remove("anim-next", "anim-prev", "anim-fade");
-  // Force reflow so the animation replays cleanly even on rapid page flips
   void elPageFrame.offsetWidth;
   elPageFrame.classList.add(
     direction === "next" ? "anim-next" : direction === "prev" ? "anim-prev" : "anim-fade"
   );
 }
+
 const elFooterPageNum = $<HTMLSpanElement>("footer-page-num");
 const elBtnPrevPage = $<HTMLButtonElement>("btn-prev-page");
 const elBtnNextPage = $<HTMLButtonElement>("btn-next-page");
@@ -137,14 +211,26 @@ const elBtnResetPage = $<HTMLButtonElement>("btn-reset-page");
 const elModalIndex = $<HTMLDivElement>("modal-index");
 const elIndexList = $<HTMLDivElement>("index-list");
 const elInputPageJump = $<HTMLInputElement>("input-page-jump");
+const elWirdLabel = $<HTMLSpanElement>("wird-label");
+const elWirdStreak = $<HTMLSpanElement>("wird-streak");
+const elWirdFill = $<HTMLDivElement>("wird-fill");
+const elTabWeakCount = $<HTMLSpanElement>("tab-weak-count");
 
 const elModalSettings = $<HTMLDivElement>("modal-settings");
 const elModalTest = $<HTMLDivElement>("modal-test");
 const elBtnTest = $<HTMLButtonElement>("btn-test");
-let testRange: { from: number; to: number } | null = null;
-const testMistakes = new Set<string>();
+const elModalSummary = $<HTMLDivElement>("modal-summary");
+const elSummaryTitle = $<HTMLHeadingElement>("summary-title");
+const elSummaryDuration = $<HTMLSpanElement>("summary-duration");
+const elSummaryAccuracy = $<HTMLSpanElement>("summary-accuracy");
+const elSummaryScope = $<HTMLSpanElement>("summary-scope");
+const elSummaryScopeLabel = $<HTMLSpanElement>("summary-scope-label");
+const elSummaryMistakesList = $<HTMLDivElement>("summary-mistakes-list");
+const elBtnSummaryMarkReviewed = $<HTMLButtonElement>("btn-summary-mark-reviewed");
+
 const elFontSizeRange = $<HTMLInputElement>("font-size-range");
 const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
+const elDailyGoalVal = $<HTMLSpanElement>("daily-goal-val");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
 const elToggleLockPage = $<HTMLInputElement>("toggle-lock-page");
 const elOfflineStatusBox = $<HTMLDivElement>("offline-status-box");
@@ -152,6 +238,7 @@ const elBtnPreloadModel = $<HTMLButtonElement>("btn-preload-model");
 
 // App State
 const settings: AppSettings = loadSettings();
+const progress: ProgressStore = loadProgress(settings.reviewedPages);
 const tilawa = new TilawaController();
 let repo: QuranRepository | null = null;
 let currentPage: MushafPageData | null = null;
@@ -159,11 +246,28 @@ let revealedKeys = new Set<string>();
 let activeWordKey: string | null = null;
 let mistakesById = new Map<string, MistakeItem>();
 let mistakesByWordKey = new Map<string, MistakeItem>();
-let currentIndexTab: "surahs" | "juzs" | "reviewed" = "surahs";
+let currentIndexTab: "surahs" | "juzs" | "reviewed" | "weakspots" = "surahs";
+let reviewedSortMode: "due" | "order" = "due";
 let toastTimer: number | null = null;
 let wakeLock: WakeLockSentinel | null = null;
 let renderVersion = 0;
 
+// Test & Session State
+let testRange: { from: number; to: number; mode: TestMode } | null = null;
+let selectedTestMode: TestMode = "sequential";
+let lastRandomAyahKey: string | null = null;
+
+interface ActiveSession {
+  startedAt: number;
+  pagesTouched: Set<number>;
+  wordsReached: Set<string>;
+  mistakes: MistakeItem[];
+  sessionWeakAdded: Map<string, { wordKey: string; existedBefore: boolean; prevCount: number; prevLastAt: number }>;
+  isTest: boolean;
+}
+
+let activeSession: ActiveSession | null = null;
+let pendingSummaryPages: number[] = [];
 
 function cleanSurahNameUi(name: string): string {
   return name
@@ -201,6 +305,150 @@ function setStatus(text: string, dotClass: "" | "listening" | "locked" | "warn" 
   elStatusDot.className = `status-dot ${dotClass}`.trim();
 }
 
+function computeStreakDays(): number {
+  let streak = 0;
+  const cursor = new Date();
+  const todayKey = getLocalDateKey(cursor);
+  const todayCount = progress.dailyHistory[todayKey]?.length ?? 0;
+
+  if (todayCount > 0) {
+    streak = 1;
+    cursor.setDate(cursor.getDate() - 1);
+  } else {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  for (let i = 0; i < 365; i++) {
+    const key = getLocalDateKey(cursor);
+    if ((progress.dailyHistory[key]?.length ?? 0) > 0) {
+      streak++;
+      cursor.setDate(cursor.getDate() - 1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+function recordPageReviewed(pageNum: number, mark: boolean): void {
+  const idx = settings.reviewedPages.indexOf(pageNum);
+  const key = String(pageNum);
+  const todayKey = getLocalDateKey();
+
+  if (mark) {
+    if (idx === -1) {
+      settings.reviewedPages.push(pageNum);
+    }
+    const prev = progress.reviewMeta[key];
+    progress.reviewMeta[key] = {
+      count: (prev?.count ?? 0) + 1,
+      lastReviewedAt: Date.now(),
+    };
+    const todayList = progress.dailyHistory[todayKey] ?? [];
+    if (!todayList.includes(pageNum)) {
+      todayList.push(pageNum);
+      progress.dailyHistory[todayKey] = todayList;
+    }
+  } else {
+    if (idx !== -1) {
+      settings.reviewedPages.splice(idx, 1);
+    }
+    delete progress.reviewMeta[key];
+  }
+  saveSettings(settings);
+  saveProgress(progress);
+}
+
+function updateWirdAndWeakBadges(): void {
+  const todayKey = getLocalDateKey();
+  const doneToday = progress.dailyHistory[todayKey]?.length ?? 0;
+  const goal = progress.dailyGoal;
+  const pct = Math.min(100, Math.round((doneToday / Math.max(1, goal)) * 100));
+  const streak = computeStreakDays();
+
+  elWirdLabel.textContent = `الورد اليومي: ${toArabicDigits(doneToday)} / ${toArabicDigits(goal)} صفحات`;
+  elWirdStreak.textContent =
+    streak > 0 ? `سلسلة: ${toArabicDigits(streak)} ${streak === 1 ? "يوم" : streak <= 10 ? "أيام" : "يوماً"}` : "ابدأ وردك اليوم";
+  elWirdFill.style.width = `${pct}%`;
+  elDailyGoalVal.textContent = toArabicDigits(goal);
+
+  const weakCount = Object.keys(progress.weakSpots).length;
+  if (weakCount > 0) {
+    elTabWeakCount.textContent = toArabicDigits(weakCount);
+    elTabWeakCount.classList.remove("hidden");
+  } else {
+    elTabWeakCount.classList.add("hidden");
+  }
+}
+
+function lookupWordDetails(surah: number, ayah: number, wordIndex: number): {
+  page: number;
+  wordText: string;
+  surahName: string;
+} {
+  const fallbackPage = currentPage?.pageNumber ?? 1;
+  if (!repo) {
+    return { page: fallbackPage, wordText: "", surahName: `سورة ${toArabicDigits(surah)}` };
+  }
+  const page = repo.getPageForAyah(surah, ayah) ?? fallbackPage;
+  const pageData = repo.pages.get(page);
+  const key = `${surah}:${ayah}:${wordIndex}`;
+  const foundWord = pageData?.allWords.find((w) => w.key === key);
+  const rawSurahName = repo.surahNames.get(surah) ?? `سورة ${toArabicDigits(surah)}`;
+  return {
+    page,
+    wordText: foundWord?.text ?? "",
+    surahName: cleanSurahNameUi(rawSurahName),
+  };
+}
+
+function recordWeakSpot(mistake: MistakeItem): void {
+  const existing = progress.weakSpots[mistake.wordKey];
+  if (activeSession && !activeSession.sessionWeakAdded.has(mistake.id)) {
+    activeSession.sessionWeakAdded.set(mistake.id, {
+      wordKey: mistake.wordKey,
+      existedBefore: Boolean(existing),
+      prevCount: existing?.count ?? 0,
+      prevLastAt: existing?.lastAt ?? 0,
+    });
+  }
+
+  const info = lookupWordDetails(mistake.surah, mistake.ayah, mistake.word);
+  progress.weakSpots[mistake.wordKey] = {
+    wordKey: mistake.wordKey,
+    surah: mistake.surah,
+    ayah: mistake.ayah,
+    word: mistake.word,
+    page: info.page,
+    wordText: info.wordText || existing?.wordText || "",
+    surahName: info.surahName,
+    errorClass: mistake.errorClass,
+    count: (existing?.count ?? 0) + 1,
+    lastAt: Date.now(),
+  };
+  saveProgress(progress);
+  updateWirdAndWeakBadges();
+}
+
+function revertWeakSpotIfSessionAdded(mistakeId: string): void {
+  if (!activeSession) return;
+  const snap = activeSession.sessionWeakAdded.get(mistakeId);
+  if (!snap) return;
+  activeSession.sessionWeakAdded.delete(mistakeId);
+
+  if (!snap.existedBefore) {
+    delete progress.weakSpots[snap.wordKey];
+  } else {
+    const cur = progress.weakSpots[snap.wordKey];
+    if (cur) {
+      cur.count = snap.prevCount;
+      cur.lastAt = snap.prevLastAt;
+    }
+  }
+  saveProgress(progress);
+  updateWirdAndWeakBadges();
+}
+
 function applyTheme(theme: ThemeMode): void {
   settings.theme = theme;
   document.documentElement.setAttribute("data-theme", theme);
@@ -225,17 +473,13 @@ function applyFontSize(size: number): void {
 }
 
 function applyHideMode(mode: HideMode, resetCurrentPage = true): void {
-  settings.hideMode = mode;
+  const safeMode: HideMode = mode === "none" ? "none" : "all";
+  settings.hideMode = safeMode;
   document.querySelectorAll<HTMLButtonElement>("#hide-mode-selector .seg-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.hideVal === mode);
+    btn.classList.toggle("active", btn.dataset.hideVal === safeMode);
   });
 
-  const labelMap: Record<HideMode, string> = {
-    all: "مخفي",
-    "first-word": "أول كلمة",
-    none: "ظاهر",
-  };
-  elModeLabel.textContent = labelMap[mode];
+  elModeLabel.textContent = safeMode === "none" ? "ظاهر" : "مخفي";
   saveSettings(settings);
 
   if (resetCurrentPage && currentPage) {
@@ -265,12 +509,6 @@ function resetPageRevealState(): void {
     for (const w of currentPage.allWords) {
       revealedKeys.add(w.key);
     }
-  } else if (settings.hideMode === "first-word") {
-    for (const ay of currentPage.ayahs) {
-      if (ay.words[0]) {
-        revealedKeys.add(ay.words[0].key);
-      }
-    }
   }
 }
 
@@ -290,8 +528,12 @@ function updateProgressAndBadges(): void {
   if (pill) pill.textContent = `${toArabicDigits(pct)}٪ · ${toArabicDigits(revealed)}/${toArabicDigits(total)}`;
 
   const mistakeCount = mistakesById.size;
+  const savedWeakCount = Object.keys(progress.weakSpots).length;
   if (mistakeCount > 0 && settings.showMistakes) {
     elMistakeBadge.textContent = `${toArabicDigits(mistakeCount)} ملاحظة`;
+    elMistakeBadge.classList.remove("hidden");
+  } else if (savedWeakCount > 0 && settings.showMistakes) {
+    elMistakeBadge.textContent = `${toArabicDigits(savedWeakCount)} للتثبيت`;
     elMistakeBadge.classList.remove("hidden");
   } else {
     elMistakeBadge.classList.add("hidden");
@@ -309,14 +551,18 @@ function renderWordStates(): void {
     if (!key) return;
     const isRevealed = revealedKeys.has(key);
     const mistake = settings.showMistakes ? mistakesByWordKey.get(key) : undefined;
+    const savedWeak = settings.showMistakes ? progress.weakSpots[key] : undefined;
 
     el.classList.toggle("revealed", isRevealed);
     el.classList.toggle("hidden-word", !isRevealed);
     el.classList.toggle("active-word", key === activeWordKey);
     el.classList.toggle("mistake-word", Boolean(mistake));
+    el.classList.toggle("weak-spot-word", Boolean(savedWeak));
 
     if (mistake) {
       el.title = translateErrorClass(mistake.errorClass);
+    } else if (savedWeak) {
+      el.title = `موضع تثبيت (${translateErrorClass(savedWeak.errorClass)})`;
     } else {
       el.removeAttribute("title");
     }
@@ -448,7 +694,6 @@ function renderFallbackFlowDom(data: MushafPageData): DocumentFragment {
   return frag;
 }
 
-
 function applyLayout(layout: "mushaf" | "large"): void {
   settings.layout = layout;
   document.querySelectorAll<HTMLButtonElement>("#layout-selector .seg-btn").forEach((b) => {
@@ -480,8 +725,6 @@ function fitMushafToScreen(): void {
   const lines = Array.from(grid.querySelectorAll<HTMLElement>(".mushaf-line"));
   if (lines.length === 0) return;
 
-  // Temporarily release flex-grow so grid.scrollHeight measures true natural content height
-  // (previously flex:1 stretched grid to containerH, making scrollHeight <= containerH - 1 always false!)
   const prevFlex = grid.style.flex;
   grid.style.flex = "0 0 auto";
 
@@ -540,7 +783,8 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
     resetPageRevealState();
   }
 
-  const shortName = (n: string) => cleanSurahNameUi(data.surahs.length > 1 ? n.replace(/^سُورَةُ\s+/, "") : n);
+  const shortName = (n: string) =>
+    cleanSurahNameUi(data.surahs.length > 1 ? n.replace(/^سُورَةُ\s+/, "") : n);
   const surahNames = data.surahs.map((s) => shortName(s.name)).join(" · ");
   elMetaSurah.textContent = surahNames || "المصحف الشريف";
   elMetaSub.textContent = `صفحة ${toArabicDigits(safePage)} | جزء ${toArabicDigits(data.juz)}`;
@@ -558,7 +802,6 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   elMushafStage.scrollTop = 0;
   renderWordStates();
 
-  // Load & cache authentic 15-line Madinah Mushaf layout asynchronously if not yet cached
   if (!data.lines) {
     void loadAuthenticPageLines(safePage, repo.surahNames).then((lines) => {
       if (!lines || myVersion !== renderVersion || currentPage?.pageNumber !== safePage) return;
@@ -570,7 +813,6 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
     });
   }
 
-  // Prefetch next page's 15-line layout quietly so page turns are instant
   if (safePage < 604 && repo) {
     const nextData = repo.pages.get(safePage + 1);
     if (nextData && !nextData.lines) {
@@ -581,11 +823,37 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   }
 }
 
+function jumpToWordAndPulse(pageNum: number, wordKey: string, revealAyah = true): void {
+  renderPage(pageNum, false);
+  if (revealAyah) {
+    const parts = wordKey.split(":");
+    const targetSurah = parts[0];
+    const targetAyah = parts[1];
+    elMushafContent.querySelectorAll<HTMLSpanElement>(".word-token").forEach((el) => {
+      if (el.dataset.surah === targetSurah && el.dataset.ayah === targetAyah && el.dataset.key) {
+        revealedKeys.add(el.dataset.key);
+      }
+    });
+  } else {
+    revealedKeys.add(wordKey);
+  }
+  activeWordKey = wordKey;
+  renderWordStates();
+
+  requestAnimationFrame(() => {
+    const el = elMushafContent.querySelector<HTMLElement>(`.word-token[data-key="${wordKey}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.remove("weak-jump-pulse");
+      void el.offsetWidth;
+      el.classList.add("weak-jump-pulse");
+    }
+  });
+}
+
 function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
   if (!repo || !currentPage) return;
 
-  // Auto-jump to the exact Mushaf page if the reciter starts from another page
-  // or continues smoothly past the end of the current page!
   const wordPage = repo.getPageForAyah(surah, ayah);
   if (wordPage && wordPage !== currentPage.pageNumber) {
     if (testRange && (wordPage < testRange.from || wordPage > testRange.to)) return;
@@ -593,6 +861,11 @@ function revealUpToWord(surah: number, ayah: number, wordIndex: number): void {
   }
 
   const targetKey = `${surah}:${ayah}:${wordIndex}`;
+  if (activeSession) {
+    if (wordPage) activeSession.pagesTouched.add(wordPage);
+    activeSession.wordsReached.add(targetKey);
+  }
+
   const orderedKeys = getOrderedWordKeysOnPage();
   const targetIdx = orderedKeys.indexOf(targetKey);
 
@@ -648,6 +921,117 @@ function revealCurrentAyah(): void {
   renderWordStates();
 }
 
+function showSessionSummary(session: ActiveSession, title: string): void {
+  const elapsedMs = Math.max(1000, Date.now() - session.startedAt);
+  const wordsCount = session.wordsReached.size;
+  const mistakesCount = session.mistakes.length;
+  const pagesArr = Array.from(session.pagesTouched).sort((a, b) => a - b);
+  pendingSummaryPages = pagesArr;
+
+  const accuracy =
+    wordsCount > 0 ? Math.max(0, Math.round(((wordsCount - mistakesCount) / wordsCount) * 100)) : 100;
+
+  elSummaryTitle.textContent = title;
+  elSummaryDuration.textContent = formatDurationAr(elapsedMs);
+  elSummaryAccuracy.textContent = `${toArabicDigits(accuracy)}٪`;
+
+  if (pagesArr.length > 0) {
+    elSummaryScope.textContent = toArabicDigits(pagesArr.length);
+    elSummaryScopeLabel.textContent =
+      pagesArr.length === 1 ? "صفحة متلوة" : pagesArr.length <= 10 ? "صفحات متلوة" : "صفحة متلوة";
+  } else {
+    elSummaryScope.textContent = toArabicDigits(wordsCount);
+    elSummaryScopeLabel.textContent = "كلمة متلوة";
+  }
+
+  elSummaryMistakesList.innerHTML = "";
+  if (mistakesCount === 0) {
+    elSummaryMistakesList.innerHTML =
+      '<div class="summary-clean-badge">تلاوة متقنة دون ملاحظات مسجّلة</div>';
+  } else {
+    for (const m of session.mistakes) {
+      const info = lookupWordDetails(m.surah, m.ayah, m.word);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "summary-mistake-row";
+      btn.innerHTML = `
+        <div class="weak-word-line">
+          <span class="weak-word-text">${info.wordText || "كلمة"}</span>
+          <span class="weak-err-pill">${translateErrorClass(m.errorClass)}</span>
+        </div>
+        <span class="weak-meta">${info.surahName} · آية ${toArabicDigits(m.ayah)} (ص ${toArabicDigits(info.page)})</span>
+      `;
+      btn.addEventListener("click", () => {
+        closeModal(elModalSummary);
+        jumpToWordAndPulse(info.page, m.wordKey, true);
+      });
+      elSummaryMistakesList.appendChild(btn);
+    }
+  }
+
+  if (pagesArr.length > 0) {
+    elBtnSummaryMarkReviewed.classList.remove("hidden");
+    elBtnSummaryMarkReviewed.textContent = `تسجيل الصفحات كمُراجعة (${toArabicDigits(pagesArr.length)})`;
+  } else {
+    elBtnSummaryMarkReviewed.classList.add("hidden");
+  }
+
+  openModal(elModalSummary);
+}
+
+function pickRandomPromptInRange(from: number, to: number): boolean {
+  if (!repo) return false;
+  const candidates: PageAyah[] = [];
+  for (let p = from; p <= to; p++) {
+    const data = repo.pages.get(p);
+    if (!data) continue;
+    for (const ay of data.ayahs) {
+      if (ay.words.length >= 2) {
+        candidates.push(ay);
+      }
+    }
+  }
+  if (candidates.length === 0) return false;
+
+  let chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  if (candidates.length > 1) {
+    for (let tries = 0; tries < 6; tries++) {
+      const key = `${chosen.surah}:${chosen.ayah}`;
+      if (key !== lastRandomAyahKey) break;
+      chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+  }
+  lastRandomAyahKey = `${chosen.surah}:${chosen.ayah}`;
+
+  applyHideMode("all", false);
+  renderPage(chosen.page, false);
+
+  // Reveal ONLY the first 2 words of the randomly selected ayah as a memory prompt
+  const promptWords = chosen.words.slice(0, Math.min(2, chosen.words.length));
+  for (const w of promptWords) {
+    revealedKeys.add(w.key);
+  }
+  const focusKey = promptWords[promptWords.length - 1]?.key ?? null;
+  activeWordKey = focusKey;
+  renderWordStates();
+
+  if (focusKey) {
+    requestAnimationFrame(() => {
+      const el = elMushafContent.querySelector<HTMLElement>(`.word-token[data-key="${focusKey}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.remove("weak-jump-pulse");
+        void el.offsetWidth;
+        el.classList.add("weak-jump-pulse");
+      }
+    });
+  }
+
+  const surahUi = cleanSurahNameUi(chosen.surahName);
+  showToast(`أكمل من ${surahUi} — آية ${toArabicDigits(chosen.ayah)}`);
+  return true;
+}
+
 async function requestWakeLock(): Promise<void> {
   try {
     if ("wakeLock" in navigator) {
@@ -667,13 +1051,21 @@ async function releaseWakeLock(): Promise<void> {
   wakeLock = null;
 }
 
-async function stopListening(): Promise<void> {
+async function stopListening(suppressSummary = false): Promise<void> {
   await tilawa.stop();
   await releaseWakeLock();
   elBtnMic.classList.remove("recording");
   elBtnMic.setAttribute("aria-label", "بدء التلاوة");
   elMicRing.style.transform = "scale(1)";
   setStatus("توقّف الاستماع", "");
+
+  if (!suppressSummary && activeSession && !testRange && activeSession.wordsReached.size >= 5) {
+    const finished = activeSession;
+    activeSession = null;
+    showSessionSummary(finished, "ملخص جلسة التلاوة");
+  } else if (!testRange) {
+    activeSession = null;
+  }
 }
 
 async function startListeningSession(): Promise<void> {
@@ -683,7 +1075,17 @@ async function startListeningSession(): Promise<void> {
   elBtnMic.setAttribute("aria-label", "إيقاف التلاوة");
   setStatus("جاري تجهيز الميكروفون والمحرّك...", "listening");
 
-  // Start Tilawa first so prepareMicrophone() runs synchronously inside the tap gesture
+  if (!activeSession) {
+    activeSession = {
+      startedAt: Date.now(),
+      pagesTouched: new Set<number>([currentPage.pageNumber]),
+      wordsReached: new Set<string>(),
+      mistakes: [],
+      sessionWeakAdded: new Map(),
+      isTest: Boolean(testRange),
+    };
+  }
+
   await tilawa.start(currentPage, settings.lockToCurrentPage, {
     onProgress: (p) => {
       const stageNames: Record<string, string> = {
@@ -713,9 +1115,12 @@ async function startListeningSession(): Promise<void> {
     },
     onMistakeConfirmed: (mistake) => {
       mistakesById.set(mistake.id, mistake);
-      if (testRange) testMistakes.add(mistake.id);
       mistakesByWordKey.set(mistake.wordKey, mistake);
+      if (activeSession && !activeSession.mistakes.some((m) => m.id === mistake.id)) {
+        activeSession.mistakes.push(mistake);
+      }
       if (settings.showMistakes) {
+        recordWeakSpot(mistake);
         revealedKeys.add(mistake.wordKey);
         renderWordStates();
         showToast(`${translateErrorClass(mistake.errorClass)} في الآية ${toArabicDigits(mistake.ayah)}`);
@@ -726,6 +1131,10 @@ async function startListeningSession(): Promise<void> {
       if (existing) {
         mistakesById.delete(id);
         mistakesByWordKey.delete(existing.wordKey);
+        if (activeSession) {
+          activeSession.mistakes = activeSession.mistakes.filter((m) => m.id !== id);
+        }
+        revertWeakSpotIfSessionAdded(id);
         renderWordStates();
       }
     },
@@ -771,11 +1180,19 @@ async function navigateToPage(pageNum: number): Promise<void> {
 
   renderPage(pageNum, false);
 
-  // Keep the microphone running smoothly when navigating pages!
-  // Only re-bind the session automatically if the user explicitly enabled single-page lock mode.
   if (wasListening && wasLockedMode) {
     await startListeningSession();
   }
+}
+
+function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void {
+  currentIndexTab = tab;
+  document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === tab);
+  });
+  updateWirdAndWeakBadges();
+  renderIndexList();
+  openModal(elModalIndex);
 }
 
 function renderIndexList(): void {
@@ -798,7 +1215,10 @@ function renderIndexList(): void {
       });
       elIndexList.appendChild(btn);
     }
-  } else if (currentIndexTab === "juzs") {
+    return;
+  }
+
+  if (currentIndexTab === "juzs") {
     for (const j of repo.juzs) {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -814,22 +1234,70 @@ function renderIndexList(): void {
       });
       elIndexList.appendChild(btn);
     }
-  } else {
-    const reviewed = [...settings.reviewedPages].sort((a, b) => a - b);
+    return;
+  }
+
+  if (currentIndexTab === "reviewed") {
+    const reviewed = [...settings.reviewedPages];
     if (reviewed.length === 0) {
       elIndexList.innerHTML =
-        '<div class="empty-index">لم تميّز أي صفحة كمُراجعة بعد. اضغط على علامة ✓ في الأعلى لحفظ تقدمك.</div>';
+        '<div class="empty-index">لم تميّز أي صفحة كمُراجعة بعد. اضغط على علامة الإشارة في الأعلى لحفظ تقدمك ومتابعة وردك اليومي.</div>';
       return;
     }
+
+    // Sub-filter bar (Due first vs Mushaf order)
+    const filterBar = document.createElement("div");
+    filterBar.className = "index-subfilter";
+    filterBar.innerHTML = `
+      <div class="filter-pills">
+        <button type="button" class="filter-pill ${reviewedSortMode === "due" ? "active" : ""}" data-sort="due">الأقدم مراجعة</button>
+        <button type="button" class="filter-pill ${reviewedSortMode === "order" ? "active" : ""}" data-sort="order">ترتيب المصحف</button>
+      </div>
+      <span class="index-side">${toArabicDigits(reviewed.length)} / ٦٠٤</span>
+    `;
+    filterBar.querySelectorAll<HTMLButtonElement>(".filter-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        reviewedSortMode = pill.dataset.sort === "order" ? "order" : "due";
+        renderIndexList();
+      });
+    });
+    elIndexList.appendChild(filterBar);
+
+    const weakCountByPage = new Map<number, number>();
+    for (const w of Object.values(progress.weakSpots)) {
+      weakCountByPage.set(w.page, (weakCountByPage.get(w.page) ?? 0) + 1);
+    }
+
+    if (reviewedSortMode === "due") {
+      reviewed.sort((a, b) => {
+        const ta = progress.reviewMeta[String(a)]?.lastReviewedAt ?? 0;
+        const tb = progress.reviewMeta[String(b)]?.lastReviewedAt ?? 0;
+        return ta - tb;
+      });
+    } else {
+      reviewed.sort((a, b) => a - b);
+    }
+
     for (const p of reviewed) {
       const pageData = repo.pages.get(p);
       const surahLabel = pageData?.surahs.map((s) => cleanSurahNameUi(s.name)).join(" · ") ?? "";
+      const meta = progress.reviewMeta[String(p)];
+      const relTime = meta ? formatRelativeDaysAr(meta.lastReviewedAt) : "مسجّلة";
+      const revCount = meta?.count ?? 1;
+      const pageWeak = weakCountByPage.get(p) ?? 0;
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "index-row";
       btn.innerHTML = `
-        <span class="index-num">✓</span>
-        <span class="index-main">صفحة ${toArabicDigits(p)} — ${surahLabel}</span>
+        <span class="index-num">${toArabicDigits(p)}</span>
+        <span class="index-main-stack">
+          <span class="index-main">${surahLabel}</span>
+          <span class="index-sub-meta">
+            <span>${relTime} · ×${toArabicDigits(revCount)}</span>
+            ${pageWeak > 0 ? `<span class="weak-dot-tag">• ${toArabicDigits(pageWeak)} للتثبيت</span>` : ""}
+          </span>
+        </span>
         <span class="index-side">فتح</span>
       `;
       btn.addEventListener("click", () => {
@@ -838,6 +1306,49 @@ function renderIndexList(): void {
       });
       elIndexList.appendChild(btn);
     }
+    return;
+  }
+
+  // Tab: weakspots (مواضع التثبيت)
+  const weakList: WeakSpotRecord[] = Object.values(progress.weakSpots).sort(
+    (a, b) => b.count - a.count || b.lastAt - a.lastAt
+  );
+  if (weakList.length === 0) {
+    elIndexList.innerHTML =
+      '<div class="empty-index">لا توجد مواضع تثبيت محفوظة حالياً. تُسجَّل هنا تلقائياً أي كلمة تتعثّر فيها أثناء التلاوة لتعود إليها بسهولة.</div>';
+    return;
+  }
+
+  for (const w of weakList) {
+    const row = document.createElement("div");
+    row.className = "weak-row";
+    row.innerHTML = `
+      <button type="button" class="weak-jump-btn">
+        <span class="weak-word-line">
+          <span class="weak-word-text">${w.wordText || "موضع"}</span>
+          <span class="weak-err-pill">${translateErrorClass(w.errorClass)}</span>
+          ${w.count > 1 ? `<span class="weak-count-pill">×${toArabicDigits(w.count)}</span>` : ""}
+        </span>
+        <span class="weak-meta">${w.surahName} · آية ${toArabicDigits(w.ayah)} · ص ${toArabicDigits(w.page)} · ${formatRelativeDaysAr(w.lastAt)}</span>
+      </button>
+      <button type="button" class="weak-resolve-btn" title="إزالة بعد الإتقان">تم التثبيت ✓</button>
+    `;
+
+    row.querySelector<HTMLButtonElement>(".weak-jump-btn")?.addEventListener("click", () => {
+      closeModal(elModalIndex);
+      jumpToWordAndPulse(w.page, w.wordKey, true);
+    });
+
+    row.querySelector<HTMLButtonElement>(".weak-resolve-btn")?.addEventListener("click", () => {
+      delete progress.weakSpots[w.wordKey];
+      saveProgress(progress);
+      updateWirdAndWeakBadges();
+      renderWordStates();
+      renderIndexList();
+      showToast("تم تأكيد تثبيت الموضع");
+    });
+
+    elIndexList.appendChild(row);
   }
 }
 
@@ -953,6 +1464,10 @@ function bindEvents(): void {
     void toggleListening();
   });
 
+  elMistakeBadge.addEventListener("click", () => {
+    openIndexOnTab("weakspots");
+  });
+
   elBtnRevealWord.addEventListener("click", () => revealNextWord());
   elBtnRevealAyah.addEventListener("click", () => revealCurrentAyah());
 
@@ -963,8 +1478,7 @@ function bindEvents(): void {
   });
 
   elBtnToggleMode.addEventListener("click", () => {
-    const order: HideMode[] = ["all", "none"];
-    const next = order[(order.indexOf(settings.hideMode) + 1) % order.length];
+    const next: HideMode = settings.hideMode === "none" ? "all" : "none";
     applyHideMode(next, true);
   });
 
@@ -983,19 +1497,19 @@ function bindEvents(): void {
   elBtnReviewed.addEventListener("click", () => {
     if (!currentPage) return;
     const p = currentPage.pageNumber;
-    const idx = settings.reviewedPages.indexOf(p);
-    if (idx === -1) {
-      settings.reviewedPages.push(p);
-      showToast(`تم تسجيل صفحة ${toArabicDigits(p)} ضمن الصفحات المُراجعة`);
-    } else {
-      settings.reviewedPages.splice(idx, 1);
-      showToast(`تمت إزالة صفحة ${toArabicDigits(p)} من المُراجعة`);
-    }
-    saveSettings(settings);
+    const already = settings.reviewedPages.includes(p);
+    recordPageReviewed(p, !already);
+    showToast(
+      !already
+        ? `تم تسجيل صفحة ${toArabicDigits(p)} ضمن المُراجعة والورد اليومي`
+        : `تمت إزالة صفحة ${toArabicDigits(p)} من المُراجعة`
+    );
+    updateWirdAndWeakBadges();
     updateProgressAndBadges();
   });
 
   const openIndex = () => {
+    updateWirdAndWeakBadges();
     openModal(elModalIndex);
     renderIndexList();
   };
@@ -1023,12 +1537,14 @@ function bindEvents(): void {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      currentIndexTab = (btn.dataset.tab as "surahs" | "juzs" | "reviewed") ?? "surahs";
+      currentIndexTab =
+        (btn.dataset.tab as "surahs" | "juzs" | "reviewed" | "weakspots") ?? "surahs";
       renderIndexList();
     });
   });
 
   $<HTMLButtonElement>("btn-settings").addEventListener("click", () => {
+    updateWirdAndWeakBadges();
     openModal(elModalSettings);
     void refreshOfflineStatus();
   });
@@ -1039,17 +1555,51 @@ function bindEvents(): void {
     if (e.target === elModalSettings) closeModal(elModalSettings);
   });
 
+  // ===== هدف الورد اليومي =====
+  $<HTMLButtonElement>("btn-goal-dec").addEventListener("click", () => {
+    progress.dailyGoal = Math.max(1, progress.dailyGoal - 1);
+    saveProgress(progress);
+    updateWirdAndWeakBadges();
+  });
+  $<HTMLButtonElement>("btn-goal-inc").addEventListener("click", () => {
+    progress.dailyGoal = Math.min(20, progress.dailyGoal + 1);
+    saveProgress(progress);
+    updateWirdAndWeakBadges();
+  });
+
   // ===== تخطيط الصفحة =====
   document.querySelectorAll<HTMLButtonElement>("#layout-selector .seg-btn").forEach((btn) => {
-    btn.addEventListener("click", () => applyLayout(btn.dataset.layoutVal === "large" ? "large" : "mushaf"));
+    btn.addEventListener("click", () =>
+      applyLayout(btn.dataset.layoutVal === "large" ? "large" : "mushaf")
+    );
   });
   applyLayout(settings.layout);
 
-  // ===== وضع الاختبار =====
+  // ===== وضع الاختبار (متتابع + موضع عشوائي) =====
   const elTestFrom = $<HTMLInputElement>("test-from");
   const elTestTo = $<HTMLInputElement>("test-to");
   const elTestInfo = $<HTMLDivElement>("test-info");
+  const elTestModeHint = $<HTMLDivElement>("test-mode-hint");
+  const elTestNextRandom = $<HTMLButtonElement>("btn-test-next-random");
   const elTestStop = $<HTMLButtonElement>("btn-test-stop");
+
+  const updateTestModeUi = (mode: TestMode) => {
+    selectedTestMode = mode;
+    document.querySelectorAll<HTMLButtonElement>("#test-mode-selector .seg-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.testMode === mode);
+    });
+    elTestModeHint.textContent =
+      mode === "random"
+        ? "يختار آية عشوائية داخل النطاق ويُظهر أول كلمتين فقط لتُكمل من حفظك."
+        : "يبدأ التسميع من أول صفحة في النطاق مع إخفاء جميع الكلمات وتقييد التصفح داخل النطاق.";
+  };
+
+  document.querySelectorAll<HTMLButtonElement>("#test-mode-selector .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      updateTestModeUi(btn.dataset.testMode === "random" ? "random" : "sequential");
+    });
+  });
+
   const pagesWhere = (pred: (d: MushafPageData) => boolean): [number, number] | null => {
     if (!repo) return null;
     let lo = 0;
@@ -1068,20 +1618,25 @@ function bindEvents(): void {
     elTestTo.value = String(r[1]);
   };
   const closeTest = () => closeModal(elModalTest);
+
   elBtnTest.addEventListener("click", () => {
     const p = currentPage?.pageNumber ?? 1;
     elTestFrom.value = String(testRange?.from ?? p);
     elTestTo.value = String(testRange?.to ?? p);
+    updateTestModeUi(testRange?.mode ?? selectedTestMode);
     elTestInfo.textContent = testRange
-      ? `الاختبار يعمل الآن على الصفحات ${toArabicDigits(testRange.from)} – ${toArabicDigits(testRange.to)}`
-      : "اختر النطاق ثم ابدأ. خارج وضع الاختبار يبقى التتبع الحر كما هو.";
+      ? `الاختبار يعمل الآن (${testRange.mode === "random" ? "موضع عشوائي" : "متتابع"}) على الصفحات ${toArabicDigits(testRange.from)} – ${toArabicDigits(testRange.to)}`
+      : "اختر نوع الاختبار والنطاق ثم ابدأ. خارج وضع الاختبار يبقى التتبع الحر كما هو.";
+    elTestNextRandom.classList.toggle("hidden", !(testRange && testRange.mode === "random"));
     elTestStop.classList.toggle("hidden", !testRange);
     openModal(elModalTest);
   });
+
   $<HTMLButtonElement>("close-test").addEventListener("click", closeTest);
   elModalTest.addEventListener("click", (e) => {
     if (e.target === elModalTest) closeTest();
   });
+
   $<HTMLButtonElement>("test-fill-page").addEventListener("click", () => {
     const p = currentPage?.pageNumber ?? 1;
     fillRange([p, p]);
@@ -1094,6 +1649,7 @@ function bindEvents(): void {
     const juz = currentPage?.juz;
     fillRange(pagesWhere((d) => d.juz === juz));
   });
+
   $<HTMLButtonElement>("btn-test-start").addEventListener("click", () => {
     let from = Number(elTestFrom.value);
     let to = Number(elTestTo.value);
@@ -1102,20 +1658,67 @@ function bindEvents(): void {
       return;
     }
     if (from > to) [from, to] = [to, from];
-    testRange = { from, to };
-    testMistakes.clear();
-    applyHideMode("all", true);
+    testRange = { from, to, mode: selectedTestMode };
+    activeSession = {
+      startedAt: Date.now(),
+      pagesTouched: new Set<number>(),
+      wordsReached: new Set<string>(),
+      mistakes: [],
+      sessionWeakAdded: new Map(),
+      isTest: true,
+    };
     elBtnTest.classList.add("test-active");
     closeTest();
-    void navigateToPage(from);
-    showToast(`بدأ الاختبار: الصفحات ${toArabicDigits(from)} – ${toArabicDigits(to)}`);
+
+    if (selectedTestMode === "random") {
+      if (!pickRandomPromptInRange(from, to)) {
+        applyHideMode("all", true);
+        void navigateToPage(from);
+      }
+    } else {
+      applyHideMode("all", true);
+      void navigateToPage(from);
+      showToast(`بدأ الاختبار: الصفحات ${toArabicDigits(from)} – ${toArabicDigits(to)}`);
+    }
   });
+
+  elTestNextRandom.addEventListener("click", () => {
+    if (!testRange) return;
+    closeTest();
+    pickRandomPromptInRange(testRange.from, testRange.to);
+  });
+
   elTestStop.addEventListener("click", () => {
+    const finishedSession = activeSession;
     testRange = null;
+    activeSession = null;
     elBtnTest.classList.remove("test-active");
     closeTest();
-    showToast(`انتهى الاختبار — ${toArabicDigits(testMistakes.size)} ملاحظة`);
+    if (tilawa.isListening) {
+      void stopListening(true);
+    }
     if (currentPage) void navigateToPage(currentPage.pageNumber);
+    if (finishedSession) {
+      showSessionSummary(finishedSession, "تقرير الاختبار");
+    }
+  });
+
+  // ===== بطاقة ملخص الجلسة =====
+  const closeSummary = () => closeModal(elModalSummary);
+  $<HTMLButtonElement>("close-summary").addEventListener("click", closeSummary);
+  $<HTMLButtonElement>("btn-summary-close").addEventListener("click", closeSummary);
+  elModalSummary.addEventListener("click", (e) => {
+    if (e.target === elModalSummary) closeSummary();
+  });
+  elBtnSummaryMarkReviewed.addEventListener("click", () => {
+    if (pendingSummaryPages.length === 0) return;
+    for (const p of pendingSummaryPages) {
+      recordPageReviewed(p, true);
+    }
+    updateWirdAndWeakBadges();
+    updateProgressAndBadges();
+    closeSummary();
+    showToast(`تم تسجيل ${toArabicDigits(pendingSummaryPages.length)} صفحة ضمن المُراجعة والورد اليومي`);
   });
 
   document.querySelectorAll<HTMLButtonElement>("#theme-selector .seg-btn").forEach((btn) => {
@@ -1178,13 +1781,16 @@ function bindEvents(): void {
     const ro = new ResizeObserver(() => requestAnimationFrame(() => fitMushafToScreen()));
     ro.observe(elMushafStage);
   }
-  if (document.fonts?.ready) { void document.fonts.ready.then(() => fitMushafToScreen()); }
+  if (document.fonts?.ready) {
+    void document.fonts.ready.then(() => fitMushafToScreen());
+  }
 }
 
 async function init(): Promise<void> {
   applyTheme(settings.theme);
   applyFontSize(settings.fontSize);
   applyHideMode(settings.hideMode, false);
+  updateWirdAndWeakBadges();
   bindEvents();
   registerServiceWorker();
 

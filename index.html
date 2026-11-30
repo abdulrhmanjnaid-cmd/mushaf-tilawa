@@ -112,7 +112,7 @@
         <div class="dock-cluster">
           <div class="dock-stats-row">
             <span id="dock-progress-pill" class="stat-pill">٠٪</span>
-            <span id="mistake-badge" class="mistake-badge hidden">٠ ملاحظة</span>
+            <button id="mistake-badge" class="mistake-badge hidden" type="button" title="عرض مواضع التثبيت والملاحظات">٠ ملاحظة</button>
           </div>
 
           <div class="dock-actions-row">
@@ -155,6 +155,16 @@
           <button id="close-index" class="close-btn" type="button" aria-label="إغلاق">✕</button>
         </div>
 
+        <div id="wird-card" class="wird-card">
+          <div class="wird-top">
+            <span id="wird-label" class="wird-label">الورد اليومي: ٠ / ٥ صفحات</span>
+            <span id="wird-streak" class="wird-streak">سلسلة: ٠ يوم</span>
+          </div>
+          <div class="wird-track">
+            <div id="wird-fill" class="wird-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
         <div class="jump-bar">
           <label for="input-page-jump">انتقال سريع لصفحة (1 - 604):</label>
           <div class="jump-controls">
@@ -163,10 +173,11 @@
           </div>
         </div>
 
-        <div class="tabs-row">
-          <button class="tab-btn active" data-tab="surahs" type="button">السور (114)</button>
-          <button class="tab-btn" data-tab="juzs" type="button">الأجزاء (30)</button>
+        <div class="tabs-row tabs-4">
+          <button class="tab-btn active" data-tab="surahs" type="button">السور</button>
+          <button class="tab-btn" data-tab="juzs" type="button">الأجزاء</button>
           <button class="tab-btn" data-tab="reviewed" type="button">المُراجعة</button>
+          <button class="tab-btn" data-tab="weakspots" type="button">التثبيت <span id="tab-weak-count" class="tab-badge hidden">٠</span></button>
         </div>
 
         <div id="index-list" class="index-list"></div>
@@ -182,6 +193,14 @@
         <div class="settings-body">
           <div id="test-info" class="setting-hint"></div>
           <div class="setting-group">
+            <label class="setting-title">نوع الاختبار</label>
+            <div class="segmented cols-2" id="test-mode-selector">
+              <button type="button" data-test-mode="sequential" class="seg-btn active">تسميع متتابع</button>
+              <button type="button" data-test-mode="random" class="seg-btn">موضع عشوائي</button>
+            </div>
+            <div id="test-mode-hint" class="setting-hint">يبدأ التسميع من أول صفحة في النطاق مع إخفاء جميع الكلمات.</div>
+          </div>
+          <div class="setting-group">
             <label class="setting-title">نطاق الاختبار (بالصفحات)</label>
             <div class="jump-controls">
               <input id="test-from" type="number" min="1" max="604" inputmode="numeric" placeholder="من صفحة" />
@@ -193,9 +212,44 @@
               <button type="button" id="test-fill-juz" class="seg-btn">الجزء</button>
             </div>
           </div>
-          <div class="setting-hint">أثناء الاختبار تُخفى جميع الكلمات ولا ينتقل التتبع أو التصفح خارج النطاق.</div>
           <button id="btn-test-start" type="button" class="primary-small-btn" style="width:100%;padding:12px">ابدأ الاختبار</button>
-          <button id="btn-test-stop" type="button" class="secondary-full-btn hidden">إنهاء الاختبار</button>
+          <button id="btn-test-next-random" type="button" class="secondary-full-btn hidden">سؤال عشوائي آخر في النطاق</button>
+          <button id="btn-test-stop" type="button" class="secondary-full-btn danger-outline-btn hidden">إنهاء الاختبار وعرض التقرير</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-summary" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="ملخص الجلسة">
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <h2 id="summary-title">ملخص جلسة التلاوة</h2>
+          <button id="close-summary" class="close-btn" type="button" aria-label="إغلاق">✕</button>
+        </div>
+        <div class="settings-body">
+          <div class="summary-kpis">
+            <div class="summary-kpi">
+              <span id="summary-duration" class="summary-kpi-val">٠٠:٠٠</span>
+              <span class="summary-kpi-label">المدة</span>
+            </div>
+            <div class="summary-kpi">
+              <span id="summary-accuracy" class="summary-kpi-val">١٠٠٪</span>
+              <span class="summary-kpi-label">الدقة</span>
+            </div>
+            <div class="summary-kpi">
+              <span id="summary-scope" class="summary-kpi-val">٠</span>
+              <span id="summary-scope-label" class="summary-kpi-label">كلمة متلوة</span>
+            </div>
+          </div>
+
+          <div id="summary-mistakes-section" class="setting-group">
+            <div class="setting-title">ملاحظات الجلسة</div>
+            <div id="summary-mistakes-list" class="summary-mistakes-list"></div>
+          </div>
+
+          <div class="summary-actions">
+            <button id="btn-summary-mark-reviewed" type="button" class="primary-small-btn" style="width:100%;padding:12px">تسجيل الصفحات كمُراجعة</button>
+            <button id="btn-summary-close" type="button" class="secondary-full-btn">إغلاق</button>
+          </div>
         </div>
       </div>
     </div>
@@ -241,8 +295,20 @@
 
           <div class="setting-group setting-toggle-row">
             <div>
+              <div class="setting-title">هدف الورد اليومي (صفحات)</div>
+              <div class="setting-hint">يُحسب تلقائياً عند تمييز الصفحات كمُراجعة</div>
+            </div>
+            <div class="stepper-ctrl">
+              <button id="btn-goal-dec" class="stepper-btn" type="button" aria-label="إنقاص">−</button>
+              <span id="daily-goal-val" class="stepper-val">٥</span>
+              <button id="btn-goal-inc" class="stepper-btn" type="button" aria-label="زيادة">+</button>
+            </div>
+          </div>
+
+          <div class="setting-group setting-toggle-row">
+            <div>
               <div class="setting-title">تلوين أخطاء الحفظ تلقائياً</div>
-              <div class="setting-hint">تمييز الكلمة الخاطئة أو المحذوفة أثناء التلاوة</div>
+              <div class="setting-hint">تمييز الكلمة الخاطئة أو المحذوفة أثناء التلاوة وحفظها في التثبيت</div>
             </div>
             <input id="toggle-mistakes" type="checkbox" checked />
           </div>
