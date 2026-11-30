@@ -13,7 +13,7 @@ import {
   type Microphone,
 } from "@tilawa/core";
 import { createTilawa, prepareMicrophone } from "@tilawa/core/web";
-import type { MistakeItem, MushafPageData } from "./types";
+import type { MistakeItem, ModelTier, MushafPageData } from "./types";
 
 export interface RecitationCallbacks {
   onProgress: (p: LoadProgress) => void;
@@ -23,6 +23,16 @@ export interface RecitationCallbacks {
   onMistakeResolved: (id: string) => void;
   onMicLevel: (db: number) => void;
   onError: (message: string) => void;
+  onHold?: () => void;
+}
+
+export interface StartEngineOptions {
+  lockToPage: boolean;
+  strictSequence: boolean;
+  modelTier: ModelTier;
+  vadEnabled: boolean;
+  startSurah?: number;
+  startAyah?: number;
 }
 
 const ERROR_CLASS_AR: Record<string, string> = {
@@ -66,6 +76,7 @@ function formatTilawaError(err: unknown): string {
 
 export class TilawaController {
   private tilawa: Tilawa | null = null;
+  private loadedTier: ModelTier | null = null;
   private loadingPromise: Promise<Tilawa> | null = null;
   private session: TilawaSession | null = null;
   private mic: Microphone | null = null;
@@ -87,22 +98,41 @@ export class TilawaController {
 
   get modelInfoSummary(): string | null {
     if (!this.tilawa) return null;
-    const tierAr = this.tilawa.model.tier === "lite" ? "خفيف (Lite)" : "كامل (Full)";
+    const tierAr = this.tilawa.model.tier === "lite" ? "خفيف (Lite)" : "عالي الدقة (Full)";
     return `نموذج ${tierAr} · ${this.tilawa.model.backend}`;
   }
 
-  async ensureLoaded(onProgress?: (p: LoadProgress) => void): Promise<Tilawa> {
-    if (this.tilawa) return this.tilawa;
+  async resetModel(): Promise<void> {
+    await this.stop();
+    const prev = this.tilawa;
+    this.tilawa = null;
+    this.loadedTier = null;
+    try {
+      await prev?.dispose();
+    } catch {
+      // ignore dispose errors
+    }
+  }
+
+  async ensureLoaded(
+    onProgress?: (p: LoadProgress) => void,
+    tier: ModelTier = "auto"
+  ): Promise<Tilawa> {
+    if (this.tilawa && this.loadedTier === tier) return this.tilawa;
+    if (this.tilawa && this.loadedTier !== tier) {
+      await this.resetModel();
+    }
     if (this.loadingPromise) return this.loadingPromise;
 
     // Force WASM backend to avoid WebGPU JSEP kernel crashes across desktop/mobile GPUs
     this.loadingPromise = createTilawa({
-      tier: "auto",
+      tier,
       providers: ["wasm"],
       onProgress,
     })
       .then((instance) => {
         this.tilawa = instance;
+        this.loadedTier = tier;
         return instance;
       })
       .finally(() => {
@@ -112,17 +142,10 @@ export class TilawaController {
     return this.loadingPromise;
   }
 
-  /**
-   * Starts recitation tracking.
-   * By default (lockToPage = false), uses startFreeRecitation() so the reader can
-   * start from ANY ayah in the Quran and seamlessly continue across pages without stopping.
-   */
   async start(
     page: MushafPageData,
-    lockToPage: boolean,
-    callbacks: RecitationCallbacks,
-    strictSequence = false,
-    startSurahOverride?: number
+    options: StartEngineOptions,
+    callbacks: RecitationCallbacks
   ): Promise<void> {
     if (this.active) {
       await this.stop();
@@ -138,19 +161,25 @@ export class TilawaController {
     }
 
     try {
-      const tilawa = await this.ensureLoaded(callbacks.onProgress);
+      const tilawa = await this.ensureLoaded(callbacks.onProgress, options.modelTier);
 
       let session: TilawaSession;
-      const useMemorization = lockToPage && !strictSequence && page.ayahs.length > 0;
+      const useMemorization = (options.lockToPage || options.strictSequence) && page.ayahs.length > 0;
       if (useMemorization) {
-        const targetSurah = startSurahOverride ?? page.ayahs[0].surah;
+        const targetSurah = options.startSurah ?? page.ayahs[0].surah;
         const surahAyahs = page.ayahs.filter((a) => a.surah === targetSurah);
         const activeAyahs = surahAyahs.length > 0 ? surahAyahs : page.ayahs;
         const surah = activeAyahs[0].surah;
-        const fromAyah = activeAyahs[0].ayah;
-        const toAyah = activeAyahs[activeAyahs.length - 1].ayah;
+        const firstPageAyah = activeAyahs[0].ayah;
+        const lastPageAyah = activeAyahs[activeAyahs.length - 1].ayah;
+        const fromAyah =
+          options.startAyah &&
+          options.startAyah >= firstPageAyah &&
+          options.startAyah <= lastPageAyah
+            ? options.startAyah
+            : firstPageAyah;
         session = tilawa.startMemorization(
-          { surah, fromAyah, toAyah },
+          { surah, fromAyah, toAyah: lastPageAyah },
           { confirm: { after: "next-word" } }
         );
         this.currentMode = "memorization";
@@ -166,11 +195,15 @@ export class TilawaController {
         if (event.type === "position") {
           callbacks.onTrackerState(event.state);
 
+          // Respect Tilawa's misfit hold: freeze cursor when heard words stop fitting the passage
+          if ("hold" in event && event.hold) {
+            callbacks.onHold?.();
+            return;
+          }
+
           if (session.mode === "memorization") {
-            if (event.expected) {
+            if (event.state === "locked" && event.expected) {
               callbacks.onWordReached(event.expected);
-            } else if (event.state === "locked" && event.observed[0]?.word) {
-              callbacks.onWordReached(event.observed[0].word);
             }
           } else if (event.state === "locked" && event.observed[0]?.word) {
             callbacks.onWordReached(event.observed[0].word);
@@ -194,6 +227,7 @@ export class TilawaController {
 
       this.mic = await tilawa.listen(session, {
         prepared,
+        ...(options.vadEnabled ? { vad: { marginDb: 12, hangMs: 2800, preRollMs: 250 } } : {}),
         onLevel: (db) => callbacks.onMicLevel(db),
         onError: (err) => {
           callbacks.onError(formatTilawaError(err));

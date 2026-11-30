@@ -15,6 +15,7 @@ import type {
   AppSettings,
   HideMode,
   MistakeItem,
+  ModelTier,
   MushafLine,
   MushafPageData,
   PageAyah,
@@ -45,6 +46,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   reciter: "Husary_64kbps",
   mistakeSoundEnabled: true,
   strictSequence: false,
+  modelTier: "auto",
+  vadEnabled: true,
 };
 
 const DEFAULT_PROGRESS: ProgressStore = {
@@ -86,6 +89,8 @@ function loadSettings(): AppSettings {
         typeof parsed.mistakeSoundEnabled === "boolean" ? parsed.mistakeSoundEnabled : true,
       strictSequence:
         typeof parsed.strictSequence === "boolean" ? parsed.strictSequence : false,
+      modelTier: parsed.modelTier === "full" ? "full" : "auto",
+      vadEnabled: typeof parsed.vadEnabled === "boolean" ? parsed.vadEnabled : true,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -349,6 +354,7 @@ const elDailyGoalVal = $<HTMLSpanElement>("daily-goal-val");
 const elToggleMistakes = $<HTMLInputElement>("toggle-mistakes");
 const elToggleMistakeSound = $<HTMLInputElement>("toggle-mistake-sound");
 const elToggleStrictSequence = $<HTMLInputElement>("toggle-strict-sequence");
+const elToggleVad = $<HTMLInputElement>("toggle-vad");
 const elToggleLockPage = $<HTMLInputElement>("toggle-lock-page");
 const elBtnExportBackup = $<HTMLButtonElement>("btn-export-backup");
 const elBtnImportBackup = $<HTMLButtonElement>("btn-import-backup");
@@ -1001,6 +1007,12 @@ async function importBackupJson(file: File): Promise<void> {
       if (typeof s.strictSequence === "boolean") {
         settings.strictSequence = s.strictSequence;
       }
+      if (s.modelTier === "auto" || s.modelTier === "full") {
+        settings.modelTier = s.modelTier;
+      }
+      if (typeof s.vadEnabled === "boolean") {
+        settings.vadEnabled = s.vadEnabled;
+      }
       if (s.layout === "mushaf" || s.layout === "large") settings.layout = s.layout;
       if (isValidReciter(s.reciter)) settings.reciter = s.reciter;
       if (typeof s.lastPage === "number" && s.lastPage >= 1 && s.lastPage <= 604) {
@@ -1034,7 +1046,11 @@ async function importBackupJson(file: File): Promise<void> {
     elToggleMistakes.checked = settings.showMistakes;
     elToggleMistakeSound.checked = settings.mistakeSoundEnabled;
     elToggleStrictSequence.checked = settings.strictSequence;
+    elToggleVad.checked = settings.vadEnabled;
+    applyModelTierUi(settings.modelTier);
     elToggleStrictSequence.checked = settings.strictSequence;
+    elToggleVad.checked = settings.vadEnabled;
+    applyModelTierUi(settings.modelTier);
   elToggleStrictSequence.addEventListener("change", () => {
     settings.strictSequence = elToggleStrictSequence.checked;
     saveSettings(settings);
@@ -1048,6 +1064,35 @@ async function importBackupJson(file: File): Promise<void> {
     }
   });
 
+  applyModelTierUi(settings.modelTier);
+  document.querySelectorAll<HTMLButtonElement>("#model-tier-selector .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextTier: ModelTier = btn.dataset.tierVal === "full" ? "full" : "auto";
+      if (nextTier === settings.modelTier) return;
+      settings.modelTier = nextTier;
+      saveSettings(settings);
+      applyModelTierUi(nextTier);
+      void tilawa.resetModel().then(() => refreshOfflineStatus());
+      showToast(
+        nextTier === "full"
+          ? "سيُحمّل النموذج عالي الدقة (Full) عند بدء التلاوة القادمة"
+          : "تم التحويل للنموذج التلقائي المتوازن"
+      );
+    });
+  });
+
+  elToggleVad.checked = settings.vadEnabled;
+  elToggleVad.addEventListener("change", () => {
+    settings.vadEnabled = elToggleVad.checked;
+    saveSettings(settings);
+    showToast(
+      settings.vadEnabled ? "تم تفعيل عزل الضوضاء والصمت (VAD)" : "تم إيقاف عزل الضوضاء"
+    );
+    if (tilawa.isListening) {
+      void startListeningSession();
+    }
+  });
+
   elToggleLockPage.checked = settings.lockToCurrentPage;
     updateWirdAndWeakBadges();
     renderPage(settings.lastPage);
@@ -1055,6 +1100,12 @@ async function importBackupJson(file: File): Promise<void> {
   } catch {
     showToast("ملف النسخة الاحتياطية غير صالح", true);
   }
+}
+
+function applyModelTierUi(tier: ModelTier): void {
+  document.querySelectorAll<HTMLButtonElement>("#model-tier-selector .seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tierVal === tier);
+  });
 }
 
 function applyTheme(theme: ThemeMode): void {
@@ -1818,16 +1869,29 @@ async function startListeningSession(): Promise<void> {
     };
   }
 
-  const activeSurahForStrict = (() => {
+  const strictAnchor = (() => {
     const firstHiddenKey = getOrderedWordKeysOnPage().find((k) => !revealedKeys.has(k));
     if (firstHiddenKey) {
-      const sNum = Number(firstHiddenKey.split(":")[0]);
-      if (sNum > 0) return sNum;
+      const [sStr, aStr] = firstHiddenKey.split(":");
+      const sNum = Number(sStr);
+      const aNum = Number(aStr);
+      if (sNum > 0 && aNum > 0) return { surah: sNum, ayah: aNum };
     }
-    return currentPage.ayahs[0]?.surah;
+    const first = currentPage.ayahs[0];
+    return { surah: first?.surah, ayah: first?.ayah };
   })();
 
-  await tilawa.start(currentPage, settings.lockToCurrentPage, {
+  await tilawa.start(
+    currentPage,
+    {
+      lockToPage: settings.lockToCurrentPage,
+      strictSequence: settings.strictSequence,
+      modelTier: settings.modelTier,
+      vadEnabled: settings.vadEnabled,
+      startSurah: strictAnchor.surah,
+      startAyah: strictAnchor.ayah,
+    },
+    {
     onProgress: (p) => {
       const stageNames: Record<string, string> = {
         model: p.fromCache ? "تحميل النموذج من الذاكرة..." : "تحميل نموذج التلاوة (مرة واحدة)...",
@@ -1913,7 +1977,19 @@ async function startListeningSession(): Promise<void> {
       setStatus("تعذّر التشغيل", "warn");
       showToast(msg, true);
     },
-  }, settings.strictSequence, activeSurahForStrict);
+    onHold: () => {
+      setStatus("توقّف التتبع — أعد الكلمة الصحيحة...", "warn");
+      if (settings.strictSequence) {
+        const ordered = getOrderedWordKeysOnPage();
+        const expectedIdx =
+          strictLastReachedIdx >= 0
+            ? Math.min(ordered.length - 1, strictLastReachedIdx + 1)
+            : Math.max(0, ordered.findIndex((k) => !revealedKeys.has(k)));
+        const expectedKey = ordered[expectedIdx];
+        if (expectedKey) flagStrictSequenceMistake(expectedKey);
+      }
+    },
+  });
 
   setDownloadProgress(false);
   if (tilawa.isListening) {
@@ -2810,7 +2886,7 @@ function bindEvents(): void {
     try {
       await tilawa.ensureLoaded((p) => {
         setDownloadProgress(true, "جاري تحميل وتجهيز نموذج التلاوة...", p.fraction);
-      });
+      }, settings.modelTier);
       setDownloadProgress(false);
       showToast("تم تجهيز نموذج التلاوة للعمل دون إنترنت!");
       await refreshOfflineStatus();

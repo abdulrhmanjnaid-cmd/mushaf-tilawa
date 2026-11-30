@@ -416,6 +416,23 @@
             <input id="toggle-strict-sequence" type="checkbox" />
           </div>
 
+          <div class="setting-group">
+            <label class="setting-title">دقة نموذج التلاوة الصوتي</label>
+            <div class="segmented cols-2" id="model-tier-selector">
+              <button type="button" data-tier-val="auto" class="seg-btn active">تلقائي (متوازن)</button>
+              <button type="button" data-tier-val="full" class="seg-btn">عالي الدقة (Full)</button>
+            </div>
+            <div class="setting-hint">النموذج الكامل (~68 MB) يرفع دقة التتبع وكشف الأخطاء مقارنة بالنموذج الخفيف (~25 MB).</div>
+          </div>
+
+          <div class="setting-group setting-toggle-row">
+            <div>
+              <div class="setting-title">عزل الضوضاء والصمت (VAD)</div>
+              <div class="setting-hint">يتجاهل الضوضاء الخلفية ولحظات الصمت لتقليل الأخطاء الوهمية</div>
+            </div>
+            <input id="toggle-vad" type="checkbox" checked />
+          </div>
+
           <div class="setting-group setting-toggle-row">
             <div>
               <div class="setting-title">قفل التتبع على الصفحة الحالية فقط</div>
