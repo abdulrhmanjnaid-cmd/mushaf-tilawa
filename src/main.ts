@@ -259,12 +259,15 @@ const elToast = $<HTMLDivElement>("toast");
 const elMushafStage = $<HTMLElement>("mushaf-stage");
 const elMushafPage = $<HTMLElement>("mushaf-page");
 const elPageFrame = document.querySelector<HTMLDivElement>(".mushaf-page-frame")!;
+const elWordCursorPill = $<HTMLDivElement>("word-cursor-pill");
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
 
 const elAppShell = $<HTMLDivElement>("app");
 const elBtnFocusMode = $<HTMLButtonElement>("btn-focus-mode");
 const elFocusFloatBar = $<HTMLDivElement>("focus-float-bar");
 const elBtnFocusMic = $<HTMLButtonElement>("btn-focus-mic");
+const elFocusMicRing = $<HTMLSpanElement>("focus-mic-ring");
+const elFocusMicWaveBars = Array.from(document.querySelectorAll<HTMLSpanElement>("#focus-mic-wave .wave-bar"));
 const elBtnFocusExit = $<HTMLButtonElement>("btn-focus-exit");
 
 const modalCloseTimers = new WeakMap<HTMLElement, number>();
@@ -1409,6 +1412,49 @@ function renderWordStates(): void {
     }
   });
   updateProgressAndBadges();
+  updateWordCursorPill(false);
+}
+
+function updateWordCursorPill(instant: boolean): void {
+  if (!activeWordKey || settings.layout === "large") {
+    elWordCursorPill.classList.remove("is-visible");
+    elPageFrame.classList.remove("has-word-cursor");
+    return;
+  }
+  const activeEl = elMushafContent.querySelector<HTMLElement>(
+    `.word-token[data-key="${activeWordKey}"]`
+  );
+  if (!activeEl) {
+    elWordCursorPill.classList.remove("is-visible");
+    elPageFrame.classList.remove("has-word-cursor");
+    return;
+  }
+  const frameRect = elPageFrame.getBoundingClientRect();
+  const wordRect = activeEl.getBoundingClientRect();
+  if (wordRect.width <= 0 || wordRect.height <= 0) return;
+
+  const padX = 4;
+  const padY = 2;
+  const x = wordRect.left - frameRect.left - padX;
+  const y = wordRect.top - frameRect.top - padY;
+  const w = wordRect.width + padX * 2;
+  const h = wordRect.height + padY * 2;
+
+  const wasVisible = elWordCursorPill.classList.contains("is-visible");
+  if (instant || !wasVisible) {
+    elWordCursorPill.classList.add("is-instant");
+  } else {
+    elWordCursorPill.classList.remove("is-instant");
+  }
+  elPageFrame.classList.add("has-word-cursor");
+  elWordCursorPill.style.width = `${w.toFixed(1)}px`;
+  elWordCursorPill.style.height = `${h.toFixed(1)}px`;
+  elWordCursorPill.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  if (!wasVisible) {
+    void elWordCursorPill.offsetWidth;
+    elWordCursorPill.classList.remove("is-instant");
+  }
+  elWordCursorPill.classList.add("is-visible");
 }
 
 function createWordElement(
@@ -1673,6 +1719,7 @@ function fitMushafToScreen(): void {
   const finalSize = Math.max(12, best - 0.4);
   document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
   positionWaqfMarks();
+  updateWordCursorPill(true);
 }
 
 function renderPage(pageNum: number, preserveRevealState = false): void {
@@ -2176,6 +2223,8 @@ async function stopListening(suppressSummary = false): Promise<void> {
   elBtnMic.setAttribute("aria-label", "بدء التلاوة");
   elMicRing.style.transform = "scale(1)";
   elMicRing.style.removeProperty("--mic-ring-opacity");
+  elFocusMicRing.style.transform = "scale(1)";
+  elFocusMicRing.style.removeProperty("--mic-ring-opacity");
   setStatus("توقّف الاستماع", "");
 
   if (!suppressSummary && activeSession && !testRange && activeSession.wordsReached.size >= 5) {
@@ -2301,8 +2350,12 @@ async function startListeningSession(): Promise<void> {
     },
     onMicLevel: (db) => {
       const norm = Math.max(0, Math.min(1, (db + 55) / 45));
-      elMicRing.style.transform = `scale(${(1 + norm * 0.35).toFixed(2)})`;
-      elMicRing.style.setProperty("--mic-ring-opacity", (0.38 + norm * 0.57).toFixed(2));
+      const scaleStr = `scale(${(1 + norm * 0.32).toFixed(2)})`;
+      const opacityStr = (0.38 + norm * 0.57).toFixed(2);
+      elMicRing.style.transform = scaleStr;
+      elMicRing.style.setProperty("--mic-ring-opacity", opacityStr);
+      elFocusMicRing.style.transform = scaleStr;
+      elFocusMicRing.style.setProperty("--mic-ring-opacity", opacityStr);
       if (elMicWaveBars.length === 3) {
         const h1 = Math.round(7 + norm * 11);
         const h2 = Math.round(10 + norm * 14);
@@ -2311,12 +2364,19 @@ async function startListeningSession(): Promise<void> {
         elMicWaveBars[1].style.height = `${h2}px`;
         elMicWaveBars[2].style.height = `${h3}px`;
       }
+      if (elFocusMicWaveBars.length === 3) {
+        elFocusMicWaveBars[0].style.height = `${Math.round(5 + norm * 7)}px`;
+        elFocusMicWaveBars[1].style.height = `${Math.round(7 + norm * 9)}px`;
+        elFocusMicWaveBars[2].style.height = `${Math.round(5 + norm * 8)}px`;
+      }
     },
     onError: (msg) => {
       elBtnMic.classList.remove("recording");
       elBtnFocusMic.classList.remove("recording");
       elMicRing.style.transform = "scale(1)";
   elMicRing.style.removeProperty("--mic-ring-opacity");
+  elFocusMicRing.style.transform = "scale(1)";
+  elFocusMicRing.style.removeProperty("--mic-ring-opacity");
       setDownloadProgress(false);
       setStatus("تعذّر التشغيل", "warn");
       showToast(msg, true);
@@ -3066,6 +3126,9 @@ function bindEvents(): void {
       currentIndexTab =
         (btn.dataset.tab as "surahs" | "juzs" | "reviewed" | "weakspots") ?? "surahs";
       updateTabIndicator(currentIndexTab);
+      elIndexList.classList.remove("tab-fade");
+      void elIndexList.offsetWidth;
+      elIndexList.classList.add("tab-fade");
       renderIndexList();
     });
   });

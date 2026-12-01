@@ -3157,21 +3157,326 @@ input[type="range"]::-moz-range-thumb {
   font-size: 14px;
 }
 
-/* 3.c Subtle Identity Polish: Passing Gold Reveal Highlight (Zero Layout Shift) & Refined Surah Banner */
-@keyframes wordGoldReveal {
-  0% {
-    box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--gold) 75%, transparent);
-  }
-  100% {
-    box-shadow: inset 0 -2px 0 transparent;
-  }
-}
-
-.word-token.active-word.revealed {
-  animation: wordGoldReveal 0.24s ease-out;
-}
+/* 3.c Refined Surah Banner */
 
 .surah-banner {
   border-radius: 8px;
   letter-spacing: 0.01em;
+}
+
+/* ===== Polish Pass: Sliding Word Cursor, Stable Index Sheet, Ayah Modal Fix, Separated Sleek Dock & Page-Turn Sheen ===== */
+
+/* 1. Modern Smooth Sliding Active-Word Highlight Pill (Zero Layout Impact on .word-token) */
+.mushaf-page-frame {
+  position: relative;
+}
+
+.mushaf-content {
+  position: relative;
+  z-index: 1;
+}
+
+.word-cursor-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 8px;
+  background: var(--active-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 14%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, width, height, opacity;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease;
+}
+
+.word-cursor-pill.is-visible {
+  opacity: 1;
+}
+
+.word-cursor-pill.is-instant {
+  transition: opacity 0.14s ease;
+}
+
+.mushaf-page-frame.has-word-cursor .word-token.active-word {
+  background: transparent;
+  animation: none;
+}
+
+/* 2. Stable Index Modal Height (Zero Abrupt Collapse Across Tabs) */
+#modal-index .modal-sheet {
+  height: 82dvh;
+  max-height: 85dvh;
+}
+
+@keyframes tabListFade {
+  from {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.index-list.tab-fade {
+  animation: tabListFade 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 3. Fix Long Ayah + Long Tafsir Squishing inside #modal-ayah */
+#modal-ayah .settings-body > * {
+  flex-shrink: 0;
+}
+
+#modal-ayah .ayah-sheet-text {
+  min-height: 68px;
+  max-height: 160px;
+  flex-shrink: 0;
+}
+
+/* 4. Separated Bottom Dock, Unified Sleek Capsule, Unclipped Mic Waves & Focus-Mode Waves */
+.mushaf-stage {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 102px);
+}
+
+.page-scrubber {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 102px);
+}
+
+.bottom-dock {
+  padding: 8px 14px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  gap: 14px;
+  background: color-mix(in srgb, var(--bg-bar) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.045);
+  overflow: visible;
+  pointer-events: auto;
+}
+
+[data-theme="dark"] .bottom-dock {
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.32);
+}
+
+.mic-btn {
+  width: 48px;
+  height: 48px;
+  box-shadow: 0 0 0 4px var(--accent-glow), var(--shadow-mic);
+}
+
+.mic-btn.recording {
+  box-shadow: 0 0 0 4px rgba(224, 75, 62, 0.24), 0 4px 14px rgba(201, 59, 43, 0.38);
+}
+
+.mic-btn svg#mic-icon {
+  width: 21px;
+  height: 21px;
+}
+
+.mic-ring {
+  inset: -5px;
+}
+
+.mic-ring-outer {
+  inset: -9px;
+}
+
+.dock-cluster {
+  gap: 5px;
+}
+
+.dock-pill {
+  border-radius: 14px;
+  padding: 3px;
+  gap: 2px;
+  background: var(--bg-pill);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.dock-pill .dock-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px 2px;
+  border-radius: 11px;
+  gap: 1px;
+  color: var(--fg-muted);
+}
+
+.dock-pill .dock-btn.is-active {
+  background: var(--btn-surface);
+  color: var(--accent-deep);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.dock-pill .dock-btn:active {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.status-chip {
+  inset-inline-start: 76px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 69px);
+  max-width: calc(100% - 88px);
+}
+
+/* Focus Mode Mic Waves & Reactive Ring */
+.focus-float-bar {
+  overflow: visible;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+}
+
+.focus-mic-btn {
+  position: relative;
+  overflow: visible;
+  --mic-ring-color: var(--accent);
+}
+
+.focus-mic-btn[data-status="loading"] {
+  --mic-ring-color: var(--gold);
+}
+
+.focus-mic-btn[data-status="listening"] {
+  --mic-ring-color: var(--accent);
+}
+
+.focus-mic-btn[data-status="locked"] {
+  --mic-ring-color: var(--accent-deep);
+}
+
+.focus-mic-btn[data-status="warn"] {
+  --mic-ring-color: var(--status-warn-fg);
+}
+
+.focus-mic-btn[data-status="error"] {
+  --mic-ring-color: var(--status-err-fg);
+}
+
+.focus-mic-btn .mic-ring {
+  inset: -4px;
+  border-width: 2px;
+}
+
+.focus-mic-btn .mic-ring-outer {
+  inset: -8px;
+  border-width: 1.5px;
+}
+
+.focus-mic-btn.recording .mic-ring {
+  opacity: var(--mic-ring-opacity, 0.45);
+}
+
+.focus-mic-btn.recording .mic-ring-outer {
+  animation: micBreath 2.2s ease-in-out infinite;
+}
+
+.focus-mic-btn.recording .focus-mic-svg {
+  display: none;
+}
+
+.focus-mic-btn.recording .focus-mic-wave {
+  display: inline-flex;
+  gap: 2.5px;
+  height: 16px;
+}
+
+.focus-mic-wave .wave-bar {
+  width: 2.5px;
+  height: 7px;
+}
+
+.focus-mic-wave .wave-bar:nth-child(2) {
+  height: 12px;
+}
+
+.focus-mic-wave .wave-bar:nth-child(3) {
+  height: 8px;
+}
+
+/* 5. Tactile Book-Hinge Page-Turn Animation & Subtle Paper Sheen */
+.page-turn-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  opacity: 0;
+}
+
+@keyframes pageEnterNext {
+  0% {
+    opacity: 0;
+    transform: translateX(-44px) rotateY(9deg) scale(0.975);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes pageEnterPrev {
+  0% {
+    opacity: 0;
+    transform: translateX(44px) rotateY(-9deg) scale(0.975);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes pageSheenNext {
+  0% {
+    opacity: 0.45;
+    transform: translateX(-35%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes pageSheenPrev {
+  0% {
+    opacity: 0.45;
+    transform: translateX(35%);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+}
+
+.mushaf-page-frame.anim-next {
+  transform-origin: left center;
+  animation: pageEnterNext 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mushaf-page-frame.anim-prev {
+  transform-origin: right center;
+  animation: pageEnterPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mushaf-page-frame.anim-next .page-turn-sheen {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.28) 45%, rgba(0, 0, 0, 0.06) 55%, transparent 100%);
+  animation: pageSheenNext 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.mushaf-page-frame.anim-prev .page-turn-sheen {
+  background: linear-gradient(270deg, transparent 0%, rgba(255, 255, 255, 0.28) 45%, rgba(0, 0, 0, 0.06) 55%, transparent 100%);
+  animation: pageSheenPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
