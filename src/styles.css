@@ -36,6 +36,7 @@
   --status-neutral-bg: #f1eadb;
   --status-neutral-fg: #4a4033;
   --status-neutral-border: #dfd3bc;
+  --shadow-shell: 0 0 38px rgba(34, 29, 21, 0.1);
 }
 
 [data-theme="light"] {
@@ -71,6 +72,7 @@
   --status-neutral-bg: #f1f3f5;
   --status-neutral-fg: #3b444b;
   --status-neutral-border: #dce2e8;
+  --shadow-shell: 0 0 38px rgba(15, 23, 42, 0.08);
 }
 
 [data-theme="dark"] {
@@ -106,6 +108,7 @@
   --status-neutral-bg: #1e262d;
   --status-neutral-fg: #cbd5dc;
   --status-neutral-border: #2e3a44;
+  --shadow-shell: 0 0 46px rgba(0, 0, 0, 0.55);
 }
 
 [data-theme="dark"][data-dark-comfort="true"] {
@@ -141,6 +144,7 @@
   --status-neutral-bg: #1f252a;
   --status-neutral-fg: #aeb6bc;
   --status-neutral-border: #2c343a;
+  --shadow-shell: 0 0 42px rgba(0, 0, 0, 0.45);
 }
 
 .dark-only-setting {
@@ -2780,68 +2784,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* ===== Phase 2: Enriched Session Summary & Smart Weak Spots (Leitner) ===== */
 
-/* 2.a Daily Goal Ring & Error Type Grouping in Session Summary */
-.summary-daily-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--bg-pill);
-  border: 1px solid var(--border);
-}
-
-.daily-ring-wrap {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-}
-
-.daily-ring-svg {
-  transform: rotate(-90deg);
-}
-
-.daily-ring-track {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 4;
-}
-
-.daily-ring-fill {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 4;
-  stroke-linecap: round;
-  stroke-dasharray: 113.1;
-  stroke-dashoffset: 113.1;
-  transition: stroke-dashoffset 0.24s ease;
-}
-
-.daily-ring-pct {
-  position: absolute;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--fg-text);
-  line-height: 1;
-}
-
-.summary-daily-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.summary-daily-title {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--fg-text);
-}
-
+/* 2.a Error Type Grouping in Session Summary */
 .summary-error-groups {
   display: flex;
   flex-wrap: wrap;
@@ -3015,4 +2958,220 @@ input[type="range"]::-moz-range-thumb {
   display: grid;
   place-items: center;
   cursor: pointer;
+}
+
+/* ===== Phase 3: Refined Sleek Dock & Inline Status Chip, Responsive Frame, Onboarding & Identity Polish ===== */
+
+/* Refined sleeker mic (52px), compact dock pill (52px), and inline status chip beside stats row */
+.mushaf-stage {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 94px);
+}
+
+.page-scrubber {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 94px);
+}
+
+.bottom-dock {
+  padding: 6px 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  gap: 8px;
+}
+
+.mic-btn {
+  width: 52px;
+  height: 52px;
+}
+
+.mic-btn svg#mic-icon {
+  width: 23px;
+  height: 23px;
+}
+
+.mic-ring {
+  inset: -5px;
+}
+
+.mic-ring-outer {
+  inset: -10px;
+}
+
+.dock-cluster {
+  gap: 4px;
+}
+
+.dock-stats-row {
+  gap: 5px;
+}
+
+.stat-pill,
+.mistake-badge {
+  font-size: 10.5px;
+  padding: 2px 8px;
+}
+
+.dock-pill {
+  border-radius: 16px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.dock-pill .dock-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px 2px;
+  border-radius: 12px;
+  gap: 1px;
+}
+
+.dock-pill .dock-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.dock-label {
+  font-size: 10px;
+  line-height: 1.1;
+}
+
+/* Status chip aligned in the open slot above dock-pill, right beside stats row */
+.status-chip {
+  inset-inline-start: 68px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 65px);
+  max-width: calc(100% - 78px);
+  min-height: 24px;
+  padding: 2px 9px;
+  font-size: 11px;
+  gap: 5px;
+  z-index: 27;
+}
+
+.status-chip-icon,
+.status-chip-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Keep focus float bar anchored inside .app-shell on wide screens too */
+.focus-float-bar {
+  position: absolute;
+}
+
+/* 3.a Responsive Centered Mushaf Stage on Wide Screens (>= 720px / >= 900px) */
+@media (min-width: 720px) {
+  body {
+    background: color-mix(in srgb, var(--bg-app) 90%, var(--fg-text) 6%);
+  }
+
+  .app-shell {
+    max-width: 600px;
+    border-inline: 1px solid var(--border);
+    box-shadow: var(--shadow-shell);
+  }
+}
+
+/* 3.b Onboarding 3-Step Welcome Sheet */
+.onboarding-body {
+  gap: 16px;
+}
+
+.onboarding-steps-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ob-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.ob-dot.active {
+  width: 22px;
+  background: var(--accent);
+}
+
+.onboarding-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.onboarding-icon-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  display: grid;
+  place-items: center;
+}
+
+.onboarding-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg-text);
+}
+
+.onboarding-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--fg-muted);
+}
+
+.onboarding-step .offline-box,
+.onboarding-step .secondary-full-btn {
+  width: 100%;
+  text-align: right;
+}
+
+.onboarding-step .secondary-full-btn {
+  text-align: center;
+  min-height: 44px;
+}
+
+.onboarding-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.onboarding-footer .seg-btn {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+
+.onboarding-next-btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 14px;
+}
+
+/* 3.c Subtle Identity Polish: Passing Gold Reveal Highlight (Zero Layout Shift) & Refined Surah Banner */
+@keyframes wordGoldReveal {
+  0% {
+    box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--gold) 75%, transparent);
+  }
+  100% {
+    box-shadow: inset 0 -2px 0 transparent;
+  }
+}
+
+.word-token.active-word.revealed {
+  animation: wordGoldReveal 0.24s ease-out;
+}
+
+.surah-banner {
+  border-radius: 8px;
+  letter-spacing: 0.01em;
 }

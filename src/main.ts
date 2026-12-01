@@ -48,6 +48,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   modelTier: "auto",
   vadEnabled: true,
   darkLowContrast: false,
+  onboardingDone: false,
 };
 
 const DEFAULT_PROGRESS: ProgressStore = {
@@ -91,6 +92,8 @@ function loadSettings(): AppSettings {
       vadEnabled: typeof parsed.vadEnabled === "boolean" ? parsed.vadEnabled : true,
       darkLowContrast:
         typeof parsed.darkLowContrast === "boolean" ? parsed.darkLowContrast : false,
+      onboardingDone:
+        typeof parsed.onboardingDone === "boolean" ? parsed.onboardingDone : false,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };
@@ -265,7 +268,12 @@ const elBtnFocusMic = $<HTMLButtonElement>("btn-focus-mic");
 const elBtnFocusExit = $<HTMLButtonElement>("btn-focus-exit");
 
 const modalCloseTimers = new WeakMap<HTMLElement, number>();
+const modalPrevFocus = new WeakMap<HTMLElement, HTMLElement>();
+
 function openModal(modal: HTMLElement): void {
+  if (document.activeElement instanceof HTMLElement && !modal.contains(document.activeElement)) {
+    modalPrevFocus.set(modal, document.activeElement);
+  }
   elPageScrubber.classList.add("hidden");
   const prevTimer = modalCloseTimers.get(modal);
   if (prevTimer !== undefined) {
@@ -277,6 +285,7 @@ function openModal(modal: HTMLElement): void {
     requestAnimationFrame(() => {
       modal.classList.add("is-open");
       elAppShell.classList.add("sheet-open");
+      modal.querySelector<HTMLElement>(".close-btn, button")?.focus();
     });
   });
 }
@@ -289,6 +298,11 @@ function closeModal(modal: HTMLElement): void {
   const t = window.setTimeout(() => {
     modal.classList.add("hidden");
     modalCloseTimers.delete(modal);
+    const prevEl = modalPrevFocus.get(modal);
+    if (prevEl && document.contains(prevEl)) {
+      prevEl.focus();
+    }
+    modalPrevFocus.delete(modal);
   }, 300);
   modalCloseTimers.set(modal, t);
 }
@@ -346,10 +360,6 @@ const elSummaryDuration = $<HTMLSpanElement>("summary-duration");
 const elSummaryAccuracy = $<HTMLSpanElement>("summary-accuracy");
 const elSummaryScope = $<HTMLSpanElement>("summary-scope");
 const elSummaryScopeLabel = $<HTMLSpanElement>("summary-scope-label");
-const elSummaryDailyRingFill = document.getElementById("summary-daily-ring-fill") as SVGCircleElement | null;
-const elSummaryDailyPct = $<HTMLSpanElement>("summary-daily-pct");
-const elSummaryDailyTitle = $<HTMLDivElement>("summary-daily-title");
-const elSummaryDailySub = $<HTMLDivElement>("summary-daily-sub");
 const elSummaryErrorGroups = $<HTMLDivElement>("summary-error-groups");
 const elSummaryMistakesList = $<HTMLDivElement>("summary-mistakes-list");
 const elBtnSummaryReviewWeak = $<HTMLButtonElement>("btn-summary-review-weak");
@@ -374,6 +384,27 @@ const elBtnImportBackup = $<HTMLButtonElement>("btn-import-backup");
 const elInputImportBackup = $<HTMLInputElement>("input-import-backup");
 const elOfflineStatusBox = $<HTMLDivElement>("offline-status-box");
 const elBtnPreloadModel = $<HTMLButtonElement>("btn-preload-model");
+const elSettingInstallApp = $<HTMLDivElement>("setting-install-app");
+const elBtnInstallApp = $<HTMLButtonElement>("btn-install-app");
+const elIosInstallHint = $<HTMLDivElement>("ios-install-hint");
+
+const elModalOnboarding = $<HTMLDivElement>("modal-onboarding");
+const elBtnObPrev = $<HTMLButtonElement>("btn-ob-prev");
+const elBtnObSkip = $<HTMLButtonElement>("btn-ob-skip");
+const elBtnObNext = $<HTMLButtonElement>("btn-ob-next");
+const elBtnObMicTest = $<HTMLButtonElement>("btn-ob-mic-test");
+const elObMicStatus = $<HTMLDivElement>("ob-mic-status");
+const elObOfflinePreview = $<HTMLDivElement>("ob-offline-preview");
+const elBtnObPreload = $<HTMLButtonElement>("btn-ob-preload");
+const elObSteps = Array.from(elModalOnboarding.querySelectorAll<HTMLElement>(".onboarding-step"));
+const elObDots = Array.from(elModalOnboarding.querySelectorAll<HTMLElement>(".ob-dot"));
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  readonly userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
+let onboardingStep = 0;
 
 // App State
 const settings: AppSettings = loadSettings();
@@ -1189,6 +1220,9 @@ async function importBackupJson(file: File): Promise<void> {
       if (typeof s.darkLowContrast === "boolean") {
         settings.darkLowContrast = s.darkLowContrast;
       }
+      if (typeof s.onboardingDone === "boolean") {
+        settings.onboardingDone = s.onboardingDone;
+      }
       if (s.layout === "mushaf" || s.layout === "large") settings.layout = s.layout;
       if (isValidReciter(s.reciter)) settings.reciter = s.reciter;
       if (typeof s.lastPage === "number" && s.lastPage >= 1 && s.lastPage <= 604) {
@@ -1993,21 +2027,6 @@ function showSessionSummary(session: ActiveSession, title: string): void {
     elSummaryScopeLabel.textContent = "كلمة متلوة";
   }
 
-  // Daily Goal Progress Ring from ProgressStore.dailyGoal / dailyHistory
-  const todayKey = getLocalDateKey();
-  const todayDone = (progress.dailyHistory[todayKey] ?? []).length;
-  const dailyGoal = Math.max(1, progress.dailyGoal || 5);
-  const dailyRatio = Math.min(1, todayDone / dailyGoal);
-  const dailyPct = Math.round(dailyRatio * 100);
-  const ringCircumference = 113.1;
-  if (elSummaryDailyRingFill) {
-    elSummaryDailyRingFill.style.strokeDashoffset = (ringCircumference * (1 - dailyRatio)).toFixed(1);
-  }
-  elSummaryDailyPct.textContent = `${toArabicDigits(dailyPct)}٪`;
-  elSummaryDailyTitle.textContent =
-    todayDone >= dailyGoal ? "أتممت هدفك اليومي!" : "التقدّم نحو الهدف اليومي";
-  elSummaryDailySub.textContent = `${toArabicDigits(todayDone)} من ${toArabicDigits(dailyGoal)} صفحات مسجّلة اليوم`;
-
   // Group mistakes by errorClass
   elSummaryErrorGroups.innerHTML = "";
   pendingSummaryWeakKeys = [];
@@ -2410,6 +2429,10 @@ function setupSheetDragDismiss(): void {
       backdrop.style.opacity = "";
       if (currentDy > 90 || (currentDy > 42 && elapsed < 220)) {
         if (backdrop === elModalAyah) stopAyahAudio();
+        if (backdrop === elModalOnboarding && !settings.onboardingDone) {
+          settings.onboardingDone = true;
+          saveSettings(settings);
+        }
         closeModal(backdrop);
       }
     };
@@ -2708,7 +2731,9 @@ async function refreshOfflineStatus(): Promise<void> {
   if (tilawa.modelInfoSummary) {
     lines.push(`المحرّك النشط الآن: ${tilawa.modelInfoSummary}`);
   }
-  elOfflineStatusBox.innerHTML = lines.join("<br />");
+  const summaryHtml = lines.join("<br />");
+  elOfflineStatusBox.innerHTML = summaryHtml;
+  elObOfflinePreview.innerHTML = summaryHtml;
 }
 
 function setupSwipeNavigation(): void {
@@ -2807,6 +2832,93 @@ function registerServiceWorker(): void {
   });
 }
 
+function renderOnboardingStep(step: number): void {
+  onboardingStep = Math.max(0, Math.min(elObSteps.length - 1, step));
+  elObSteps.forEach((el, idx) => {
+    el.classList.toggle("hidden", idx !== onboardingStep);
+  });
+  elObDots.forEach((dot, idx) => {
+    dot.classList.toggle("active", idx === onboardingStep);
+  });
+  elBtnObPrev.classList.toggle("hidden", onboardingStep === 0);
+  elBtnObNext.textContent = onboardingStep === elObSteps.length - 1 ? "ابدأ المراجعة" : "التالي";
+  if (onboardingStep === 2) {
+    void refreshOfflineStatus();
+  }
+}
+
+function finishOnboarding(): void {
+  settings.onboardingDone = true;
+  saveSettings(settings);
+  closeModal(elModalOnboarding);
+}
+
+function updateInstallUi(): void {
+  const ua = navigator.userAgent || "";
+  const isIos = /iPad|iPhone|iPod/.test(ua);
+  const isStandalone =
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+  if (isStandalone) {
+    elSettingInstallApp.classList.add("hidden");
+    elBtnInstallApp.classList.add("hidden");
+    elIosInstallHint.classList.add("hidden");
+    return;
+  }
+
+  if (deferredInstallPrompt) {
+    elSettingInstallApp.classList.remove("hidden");
+    elBtnInstallApp.classList.remove("hidden");
+    elIosInstallHint.classList.add("hidden");
+    return;
+  }
+
+  if (isIos) {
+    elSettingInstallApp.classList.remove("hidden");
+    elBtnInstallApp.classList.add("hidden");
+    elIosInstallHint.classList.remove("hidden");
+    return;
+  }
+
+  elSettingInstallApp.classList.add("hidden");
+  elBtnInstallApp.classList.add("hidden");
+  elIosInstallHint.classList.add("hidden");
+}
+
+function setupInstallPrompt(): void {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e as BeforeInstallPromptEvent;
+    updateInstallUi();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    updateInstallUi();
+    showToast("تم تثبيت التطبيق على جهازك");
+  });
+
+  elBtnInstallApp.addEventListener("click", async () => {
+    if (!deferredInstallPrompt) return;
+    const promptEv = deferredInstallPrompt;
+    deferredInstallPrompt = null;
+    try {
+      await promptEv.prompt();
+      const choice = await promptEv.userChoice;
+      if (choice.outcome === "accepted") {
+        showToast("جاري تثبيت التطبيق...");
+      }
+    } catch {
+      // ignore prompt cancellation errors
+    } finally {
+      updateInstallUi();
+    }
+  });
+
+  updateInstallUi();
+}
+
 function bindEvents(): void {
   elBtnMic.addEventListener("click", () => {
     void toggleListening();
@@ -2822,9 +2934,51 @@ function bindEvents(): void {
     void toggleListening();
   });
   window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && isFocusMode) {
+    if (e.key !== "Escape") return;
+    if (!elModalOnboarding.classList.contains("hidden")) {
+      finishOnboarding();
+      return;
+    }
+    if (isFocusMode) {
       setFocusMode(false);
     }
+  });
+
+  // ===== ورقة الترحيب لأول تشغيل (٣ خطوات) =====
+  $<HTMLButtonElement>("close-onboarding").addEventListener("click", finishOnboarding);
+  elBtnObSkip.addEventListener("click", finishOnboarding);
+  elModalOnboarding.addEventListener("click", (e) => {
+    if (e.target === elModalOnboarding) finishOnboarding();
+  });
+  elBtnObPrev.addEventListener("click", () => {
+    renderOnboardingStep(onboardingStep - 1);
+  });
+  elBtnObNext.addEventListener("click", () => {
+    if (onboardingStep < elObSteps.length - 1) {
+      renderOnboardingStep(onboardingStep + 1);
+    } else {
+      finishOnboarding();
+    }
+  });
+  elBtnObMicTest.addEventListener("click", async () => {
+    elBtnObMicTest.disabled = true;
+    elObMicStatus.classList.remove("hidden");
+    elObMicStatus.textContent = "جاري طلب إذن الميكروفون...";
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("unavailable");
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      elObMicStatus.textContent = "✓ تم منح إذن الميكروفون بنجاح";
+    } catch {
+      elObMicStatus.textContent = "لم يُمنح الإذن بعد — يمكنك تفعيله لاحقاً عند الضغط على زر الميكروفون.";
+    } finally {
+      elBtnObMicTest.disabled = false;
+    }
+  });
+  elBtnObPreload.addEventListener("click", () => {
+    elBtnPreloadModel.click();
   });
 
   elMistakeBadge.addEventListener("click", () => {
@@ -3438,6 +3592,7 @@ async function init(): Promise<void> {
   applyHideMode(settings.hideMode, false);
   updateWeakBadges();
   bindEvents();
+  setupInstallPrompt();
   registerServiceWorker();
 
   try {
@@ -3447,6 +3602,10 @@ async function init(): Promise<void> {
     setDownloadProgress(false);
     renderPage(settings.lastPage);
     setStatus(repo.fromCache ? "جاهز للمراجعة (دون إنترنت)" : "تم حفظ المصحف — جاهز للمراجعة");
+    if (!settings.onboardingDone) {
+      renderOnboardingStep(0);
+      openModal(elModalOnboarding);
+    }
   } catch (err) {
     setDownloadProgress(false);
     const msg = err instanceof Error ? err.message : "تعذر تحميل المصحف";

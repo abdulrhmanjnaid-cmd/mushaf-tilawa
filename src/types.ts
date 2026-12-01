@@ -109,4 +109,5 @@ export interface AppSettings {
   modelTier: ModelTier;
   vadEnabled: boolean;
   darkLowContrast: boolean;
+  onboardingDone: boolean;
 }
