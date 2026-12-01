@@ -685,6 +685,9 @@ function setStatus(text: string, dotClass: "" | "listening" | "locked" | "warn" 
   elBtnMic.dataset.status = info.state;
   elBtnFocusMic.dataset.status = info.state;
 
+  const isWideChip = info.show && (info.label.length > 13 || info.relocateProgress !== null);
+  elAppShell.classList.toggle("status-chip-wide", isWideChip);
+
   if (!info.show) {
     elStatusChip.classList.add("is-hidden");
     return;
@@ -694,6 +697,7 @@ function setStatus(text: string, dotClass: "" | "listening" | "locked" | "warn" 
   if (info.autoHideMs !== null) {
     statusHideTimer = window.setTimeout(() => {
       elStatusChip.classList.add("is-hidden");
+      elAppShell.classList.remove("status-chip-wide");
       statusHideTimer = null;
     }, info.autoHideMs);
   }
@@ -1415,8 +1419,23 @@ function renderWordStates(): void {
   updateWordCursorPill(false);
 }
 
+let pendingPageFit = false;
+
+function getOffsetWithinFrame(el: HTMLElement, frame: HTMLElement): { x: number; y: number; w: number; h: number } | null {
+  let x = 0;
+  let y = 0;
+  let cur: HTMLElement | null = el;
+  while (cur && cur !== frame) {
+    x += cur.offsetLeft - cur.scrollLeft;
+    y += cur.offsetTop - cur.scrollTop;
+    cur = cur.offsetParent as HTMLElement | null;
+  }
+  if (cur !== frame) return null;
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight };
+}
+
 function updateWordCursorPill(instant: boolean): void {
-  if (!activeWordKey || settings.layout === "large") {
+  if (pendingPageFit || !activeWordKey || settings.layout === "large") {
     elWordCursorPill.classList.remove("is-visible");
     elPageFrame.classList.remove("has-word-cursor");
     return;
@@ -1429,16 +1448,15 @@ function updateWordCursorPill(instant: boolean): void {
     elPageFrame.classList.remove("has-word-cursor");
     return;
   }
-  const frameRect = elPageFrame.getBoundingClientRect();
-  const wordRect = activeEl.getBoundingClientRect();
-  if (wordRect.width <= 0 || wordRect.height <= 0) return;
+  const box = getOffsetWithinFrame(activeEl, elPageFrame);
+  if (!box || box.w <= 0 || box.h <= 0) return;
 
   const padX = 4;
   const padY = 2;
-  const x = wordRect.left - frameRect.left - padX;
-  const y = wordRect.top - frameRect.top - padY;
-  const w = wordRect.width + padX * 2;
-  const h = wordRect.height + padY * 2;
+  const x = box.x - padX;
+  const y = box.y - padY;
+  const w = box.w + padX * 2;
+  const h = box.h + padY * 2;
 
   const wasVisible = elWordCursorPill.classList.contains("is-visible");
   if (instant || !wasVisible) {
@@ -1661,9 +1679,11 @@ function fitMushafToScreen(): void {
   const large = settings.layout === "large";
   elMushafContent.classList.toggle("large-mode", large);
   if (large) {
+    pendingPageFit = false;
     elMushafContent.classList.remove("scrollable-fallback");
     document.documentElement.style.setProperty("--mushaf-font-size", `${settings.fontSize}px`);
     positionWaqfMarks();
+    updateWordCursorPill(true);
     return;
   }
   const grid = elMushafContent.querySelector<HTMLElement>(".mushaf-lines-grid");
@@ -1719,6 +1739,7 @@ function fitMushafToScreen(): void {
   const finalSize = Math.max(12, best - 0.4);
   document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
   positionWaqfMarks();
+  pendingPageFit = false;
   updateWordCursorPill(true);
 }
 
@@ -1760,9 +1781,12 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
 
   elMushafContent.innerHTML = "";
   if (data.lines && data.lines.length > 0) {
+    pendingPageFit = settings.layout !== "large";
+    elWordCursorPill.classList.remove("is-visible");
     elMushafContent.appendChild(renderLinesDom(data.lines, safePage));
     requestAnimationFrame(() => fitMushafToScreen());
   } else {
+    pendingPageFit = false;
     elMushafContent.appendChild(renderFallbackFlowDom(data));
   }
   elMushafStage.scrollTop = 0;
