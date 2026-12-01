@@ -1183,9 +1183,14 @@ function createWordElement(
   const { cleanWord, waqfLabels } = extractWaqfMarks(text, trailingMark);
   span.textContent = cleanWord;
   if (waqfLabels.length > 0) {
+    // مرساة بلا أي عرض أو ارتفاع على خط الأساس، والعلامة نفسها معلّقة فوقها (مثل Tarteel)
     const markEl = document.createElement("span");
     markEl.className = "waqf-mark";
-    markEl.textContent = waqfLabels.join(" ");
+    markEl.setAttribute("aria-hidden", "true");
+    const glyph = document.createElement("span");
+    glyph.className = "waqf-glyph";
+    glyph.textContent = waqfLabels.join(" ");
+    markEl.appendChild(glyph);
     span.appendChild(markEl);
   }
 
