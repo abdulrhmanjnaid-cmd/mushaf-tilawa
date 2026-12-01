@@ -346,8 +346,21 @@ const elSummaryDuration = $<HTMLSpanElement>("summary-duration");
 const elSummaryAccuracy = $<HTMLSpanElement>("summary-accuracy");
 const elSummaryScope = $<HTMLSpanElement>("summary-scope");
 const elSummaryScopeLabel = $<HTMLSpanElement>("summary-scope-label");
+const elSummaryDailyRingFill = document.getElementById("summary-daily-ring-fill") as SVGCircleElement | null;
+const elSummaryDailyPct = $<HTMLSpanElement>("summary-daily-pct");
+const elSummaryDailyTitle = $<HTMLDivElement>("summary-daily-title");
+const elSummaryDailySub = $<HTMLDivElement>("summary-daily-sub");
+const elSummaryErrorGroups = $<HTMLDivElement>("summary-error-groups");
 const elSummaryMistakesList = $<HTMLDivElement>("summary-mistakes-list");
+const elBtnSummaryReviewWeak = $<HTMLButtonElement>("btn-summary-review-weak");
 const elBtnSummaryMarkReviewed = $<HTMLButtonElement>("btn-summary-mark-reviewed");
+
+const elWeakDrillBar = $<HTMLDivElement>("weak-drill-bar");
+const elWeakDrillCounter = $<HTMLSpanElement>("weak-drill-counter");
+const elWeakDrillMeta = $<HTMLSpanElement>("weak-drill-meta");
+const elBtnDrillPrev = $<HTMLButtonElement>("btn-drill-prev");
+const elBtnDrillNext = $<HTMLButtonElement>("btn-drill-next");
+const elBtnDrillClose = $<HTMLButtonElement>("btn-drill-close");
 
 const elFontSizeRange = $<HTMLInputElement>("font-size-range");
 const elFontSizeVal = $<HTMLSpanElement>("font-size-val");
@@ -410,12 +423,26 @@ interface ActiveSession {
   pagesTouched: Set<number>;
   wordsReached: Set<string>;
   mistakes: MistakeItem[];
-  sessionWeakAdded: Map<string, { wordKey: string; existedBefore: boolean; prevCount: number; prevLastAt: number }>;
+  sessionWeakAdded: Map<
+    string,
+    {
+      wordKey: string;
+      existedBefore: boolean;
+      prevCount: number;
+      prevLastAt: number;
+      prevBox?: number;
+      prevDueAt?: number;
+    }
+  >;
+  weakPromoted: Set<string>;
   isTest: boolean;
 }
 
 let activeSession: ActiveSession | null = null;
 let pendingSummaryPages: number[] = [];
+let pendingSummaryWeakKeys: string[] = [];
+let weakDrillQueue: WeakSpotRecord[] = [];
+let weakDrillIndex = 0;
 
 let alertAudioCtx: AudioContext | null = null;
 
@@ -974,6 +1001,56 @@ function lookupWordDetails(surah: number, ayah: number, wordIndex: number): {
   };
 }
 
+const LEITNER_INTERVAL_DAYS = [1, 3, 7, 14] as const;
+const DAY_MS = 86_400_000;
+
+function getWeakSpotBox(w: WeakSpotRecord): number {
+  return typeof w.box === "number" && w.box >= 1 && w.box <= 4 ? Math.round(w.box) : 1;
+}
+
+function getWeakSpotDueAt(w: WeakSpotRecord): number {
+  if (typeof w.dueAt === "number" && Number.isFinite(w.dueAt)) return w.dueAt;
+  const box = getWeakSpotBox(w);
+  const days = LEITNER_INTERVAL_DAYS[box - 1] ?? 1;
+  return (w.lastAt || 0) + days * DAY_MS;
+}
+
+function isWeakSpotDue(w: WeakSpotRecord, now = Date.now()): boolean {
+  return getWeakSpotDueAt(w) <= now;
+}
+
+function formatDueLabelAr(w: WeakSpotRecord, now = Date.now()): string {
+  const dueAt = getWeakSpotDueAt(w);
+  if (dueAt <= now) return "مستحق الآن";
+  const daysLeft = Math.max(1, Math.ceil((dueAt - now) / DAY_MS));
+  if (daysLeft === 1) return "غداً";
+  if (daysLeft === 2) return "بعد يومين";
+  if (daysLeft <= 10) return `بعد ${toArabicDigits(daysLeft)} أيام`;
+  return `بعد ${toArabicDigits(daysLeft)} يوماً`;
+}
+
+function sortWeakSpotsByDue(list: WeakSpotRecord[], now = Date.now()): WeakSpotRecord[] {
+  return [...list].sort((a, b) => {
+    const aDue = isWeakSpotDue(a, now) ? 0 : 1;
+    const bDue = isWeakSpotDue(b, now) ? 0 : 1;
+    if (aDue !== bDue) return aDue - bDue;
+    const dueDiff = getWeakSpotDueAt(a) - getWeakSpotDueAt(b);
+    if (dueDiff !== 0) return dueDiff;
+    return b.count - a.count || b.lastAt - a.lastAt;
+  });
+}
+
+function promoteWeakSpotOnCorrect(wordKey: string): void {
+  const rec = progress.weakSpots[wordKey];
+  if (!rec) return;
+  const now = Date.now();
+  const currentBox = getWeakSpotBox(rec);
+  const intervalDays = LEITNER_INTERVAL_DAYS[currentBox - 1] ?? 1;
+  rec.box = Math.min(4, currentBox + 1);
+  rec.dueAt = now + intervalDays * DAY_MS;
+  saveProgress(progress);
+}
+
 function recordWeakSpot(mistake: MistakeItem): void {
   const existing = progress.weakSpots[mistake.wordKey];
   if (activeSession && !activeSession.sessionWeakAdded.has(mistake.id)) {
@@ -982,9 +1059,12 @@ function recordWeakSpot(mistake: MistakeItem): void {
       existedBefore: Boolean(existing),
       prevCount: existing?.count ?? 0,
       prevLastAt: existing?.lastAt ?? 0,
+      prevBox: existing?.box,
+      prevDueAt: existing?.dueAt,
     });
   }
 
+  const now = Date.now();
   const info = lookupWordDetails(mistake.surah, mistake.ayah, mistake.word);
   progress.weakSpots[mistake.wordKey] = {
     wordKey: mistake.wordKey,
@@ -996,7 +1076,9 @@ function recordWeakSpot(mistake: MistakeItem): void {
     surahName: info.surahName,
     errorClass: mistake.errorClass,
     count: (existing?.count ?? 0) + 1,
-    lastAt: Date.now(),
+    lastAt: now,
+    box: 1,
+    dueAt: now,
   };
   saveProgress(progress);
   updateWeakBadges();
@@ -1015,10 +1097,47 @@ function revertWeakSpotIfSessionAdded(mistakeId: string): void {
     if (cur) {
       cur.count = snap.prevCount;
       cur.lastAt = snap.prevLastAt;
+      if (snap.prevBox !== undefined) cur.box = snap.prevBox;
+      else delete cur.box;
+      if (snap.prevDueAt !== undefined) cur.dueAt = snap.prevDueAt;
+      else delete cur.dueAt;
     }
   }
   saveProgress(progress);
   updateWeakBadges();
+}
+
+function stopWeakSpotDrill(): void {
+  weakDrillQueue = [];
+  weakDrillIndex = 0;
+  elWeakDrillBar.classList.add("hidden");
+  requestAnimationFrame(() => fitMushafToScreen());
+}
+
+function renderWeakDrillStep(): void {
+  if (weakDrillQueue.length === 0) {
+    stopWeakSpotDrill();
+    return;
+  }
+  weakDrillIndex = Math.max(0, Math.min(weakDrillQueue.length - 1, weakDrillIndex));
+  const item = weakDrillQueue[weakDrillIndex];
+  elWeakDrillCounter.textContent = `${toArabicDigits(weakDrillIndex + 1)} / ${toArabicDigits(weakDrillQueue.length)}`;
+  elWeakDrillMeta.textContent = `${item.surahName} · آية ${toArabicDigits(item.ayah)} · ص ${toArabicDigits(item.page)}`;
+  elBtnDrillPrev.disabled = weakDrillIndex === 0;
+  elBtnDrillNext.textContent = weakDrillIndex === weakDrillQueue.length - 1 ? "إنهاء" : "التالي";
+  elWeakDrillBar.classList.remove("hidden");
+  jumpToWordAndPulse(item.page, item.wordKey, true);
+  requestAnimationFrame(() => fitMushafToScreen());
+}
+
+function startWeakSpotDrill(items: WeakSpotRecord[]): void {
+  if (items.length === 0) {
+    showToast("لا توجد مواضع مستحقة للتثبيت حالياً");
+    return;
+  }
+  weakDrillQueue = items;
+  weakDrillIndex = 0;
+  renderWeakDrillStep();
 }
 
 function exportBackupJson(): void {
@@ -1767,6 +1886,27 @@ function revealUpToWord(
   const targetIdx = orderedKeys.indexOf(targetKey);
 
   if (targetIdx !== -1) {
+    const prevActiveIdx = activeWordKey ? orderedKeys.indexOf(activeWordKey) : -1;
+    const scanStart =
+      prevActiveIdx >= 0 && prevActiveIdx <= targetIdx && targetIdx - prevActiveIdx <= ANCHOR_FORWARD_WINDOW
+        ? prevActiveIdx + 1
+        : targetIdx;
+
+    if (tilawa.isListening && activeSession) {
+      for (let i = scanStart; i <= targetIdx; i++) {
+        const k = orderedKeys[i];
+        if (
+          progress.weakSpots[k] &&
+          !activeSession.weakPromoted.has(k) &&
+          !mistakesByWordKey.has(k) &&
+          !activeSession.mistakes.some((m) => m.wordKey === k)
+        ) {
+          activeSession.weakPromoted.add(k);
+          promoteWeakSpotOnCorrect(k);
+        }
+      }
+    }
+
     for (let i = 0; i <= targetIdx; i++) {
       revealedKeys.add(orderedKeys[i]);
     }
@@ -1853,11 +1993,52 @@ function showSessionSummary(session: ActiveSession, title: string): void {
     elSummaryScopeLabel.textContent = "كلمة متلوة";
   }
 
+  // Daily Goal Progress Ring from ProgressStore.dailyGoal / dailyHistory
+  const todayKey = getLocalDateKey();
+  const todayDone = (progress.dailyHistory[todayKey] ?? []).length;
+  const dailyGoal = Math.max(1, progress.dailyGoal || 5);
+  const dailyRatio = Math.min(1, todayDone / dailyGoal);
+  const dailyPct = Math.round(dailyRatio * 100);
+  const ringCircumference = 113.1;
+  if (elSummaryDailyRingFill) {
+    elSummaryDailyRingFill.style.strokeDashoffset = (ringCircumference * (1 - dailyRatio)).toFixed(1);
+  }
+  elSummaryDailyPct.textContent = `${toArabicDigits(dailyPct)}٪`;
+  elSummaryDailyTitle.textContent =
+    todayDone >= dailyGoal ? "أتممت هدفك اليومي!" : "التقدّم نحو الهدف اليومي";
+  elSummaryDailySub.textContent = `${toArabicDigits(todayDone)} من ${toArabicDigits(dailyGoal)} صفحات مسجّلة اليوم`;
+
+  // Group mistakes by errorClass
+  elSummaryErrorGroups.innerHTML = "";
+  pendingSummaryWeakKeys = [];
+  if (mistakesCount > 0) {
+    const countsByClass = new Map<string, number>();
+    const seenWeakKeys = new Set<string>();
+    for (const m of session.mistakes) {
+      countsByClass.set(m.errorClass, (countsByClass.get(m.errorClass) ?? 0) + 1);
+      if (!seenWeakKeys.has(m.wordKey)) {
+        seenWeakKeys.add(m.wordKey);
+        pendingSummaryWeakKeys.push(m.wordKey);
+      }
+    }
+    const grouped = Array.from(countsByClass.entries()).sort((a, b) => b[1] - a[1]);
+    for (const [errClass, count] of grouped) {
+      const chip = document.createElement("span");
+      chip.className = "summary-err-chip";
+      chip.innerHTML = `<span>${formatErrorClassLabel(errClass)}</span><span class="summary-err-chip-count">×${toArabicDigits(count)}</span>`;
+      elSummaryErrorGroups.appendChild(chip);
+    }
+    elSummaryErrorGroups.classList.remove("hidden");
+  } else {
+    elSummaryErrorGroups.classList.add("hidden");
+  }
+
   elSummaryMistakesList.innerHTML = "";
   if (mistakesCount === 0) {
     elSummaryMistakesList.innerHTML =
       '<div class="summary-clean-badge">تلاوة متقنة دون ملاحظات مسجّلة</div>';
   } else {
+    const frag = document.createDocumentFragment();
     for (const m of session.mistakes) {
       const info = lookupWordDetails(m.surah, m.ayah, m.word);
       const btn = document.createElement("button");
@@ -1874,8 +2055,17 @@ function showSessionSummary(session: ActiveSession, title: string): void {
         closeModal(elModalSummary);
         jumpToWordAndPulse(info.page, m.wordKey, true);
       });
-      elSummaryMistakesList.appendChild(btn);
+      frag.appendChild(btn);
     }
+    elSummaryMistakesList.appendChild(frag);
+  }
+
+  if (mistakesCount > 0) {
+    elBtnSummaryReviewWeak.classList.remove("hidden");
+    elBtnSummaryMarkReviewed.className = "secondary-full-btn";
+  } else {
+    elBtnSummaryReviewWeak.classList.add("hidden");
+    elBtnSummaryMarkReviewed.className = "primary-small-btn";
   }
 
   if (pagesArr.length > 0) {
@@ -1995,6 +2185,7 @@ async function startListeningSession(): Promise<void> {
       wordsReached: new Set<string>(),
       mistakes: [],
       sessionWeakAdded: new Map(),
+      weakPromoted: new Set<string>(),
       isTest: Boolean(testRange),
     };
   }
@@ -2410,23 +2601,41 @@ function renderIndexList(): void {
     return;
   }
 
-  // Tab: weakspots (مواضع التثبيت)
-  const weakList: WeakSpotRecord[] = Object.values(progress.weakSpots).sort(
-    (a, b) => b.count - a.count || b.lastAt - a.lastAt
-  );
+  // Tab: weakspots (مواضع التثبيت — ترتيب بالاستحقاق مع صناديق Leitner)
+  const now = Date.now();
+  const weakList: WeakSpotRecord[] = sortWeakSpotsByDue(Object.values(progress.weakSpots), now);
   if (weakList.length === 0) {
     elIndexList.innerHTML =
       '<div class="empty-index">لا توجد مواضع تثبيت محفوظة حالياً. تُسجَّل هنا تلقائياً أخطاء التلاوة أو أي آية تضيفها بالضغط المطوّل.</div>';
     return;
   }
 
+  const dueList = weakList.filter((w) => isWeakSpotDue(w, now));
+  const toolbar = document.createElement("div");
+  toolbar.className = "weak-toolbar";
+  toolbar.innerHTML = `
+    <span class="weak-toolbar-summary">مستحق الآن: ${toArabicDigits(dueList.length)} من ${toArabicDigits(weakList.length)}</span>
+    <button type="button" class="primary-small-btn weak-drill-start-btn">${dueList.length > 0 ? "ابدأ جلسة تثبيت" : "مراجعة المواضع"}</button>
+  `;
+  toolbar.querySelector<HTMLButtonElement>(".weak-drill-start-btn")?.addEventListener("click", () => {
+    closeModal(elModalIndex);
+    startWeakSpotDrill(dueList.length > 0 ? dueList : weakList);
+  });
+  elIndexList.appendChild(toolbar);
+
+  const frag = document.createDocumentFragment();
   for (const w of weakList) {
+    const due = isWeakSpotDue(w, now);
+    const box = getWeakSpotBox(w);
+    const dueLabel = formatDueLabelAr(w, now);
     const row = document.createElement("div");
-    row.className = "weak-row";
+    row.className = due ? "weak-row is-due" : "weak-row";
     row.innerHTML = `
       <button type="button" class="weak-jump-btn">
         <span class="weak-word-line">
           <span class="weak-word-text">${w.wordText || "موضع"}</span>
+          <span class="weak-due-pill ${due ? "is-due" : ""}">${dueLabel}</span>
+          <span class="weak-box-pill">صندوق ${toArabicDigits(box)}</span>
           <span class="weak-err-pill">${formatErrorClassLabel(w.errorClass)}</span>
           ${w.count > 1 ? `<span class="weak-count-pill">×${toArabicDigits(w.count)}</span>` : ""}
         </span>
@@ -2449,8 +2658,9 @@ function renderIndexList(): void {
       showToast("تم تأكيد تثبيت الموضع");
     });
 
-    elIndexList.appendChild(row);
+    frag.appendChild(row);
   }
+  elIndexList.appendChild(frag);
 }
 
 async function refreshOfflineStatus(): Promise<void> {
@@ -2780,6 +2990,7 @@ function bindEvents(): void {
       showToast("تمت إزالة الآية من مواضع التثبيت");
     } else {
       const firstWord = selectedAyahRef.text.split(/\s+/)[0] ?? "";
+      const now = Date.now();
       progress.weakSpots[key] = {
         wordKey: key,
         surah: selectedAyahRef.surah,
@@ -2790,7 +3001,9 @@ function bindEvents(): void {
         surahName: selectedAyahRef.surahNameUi,
         errorClass: "manual_flag",
         count: 1,
-        lastAt: Date.now(),
+        lastAt: now,
+        box: 1,
+        dueAt: now,
       };
       showToast("تمت إضافة الآية إلى مواضع التثبيت");
     }
@@ -2933,6 +3146,7 @@ function bindEvents(): void {
       wordsReached: new Set<string>(),
       mistakes: [],
       sessionWeakAdded: new Map(),
+      weakPromoted: new Set<string>(),
       isTest: true,
     };
     elBtnTest.classList.add("test-active");
@@ -2978,6 +3192,39 @@ function bindEvents(): void {
   elModalSummary.addEventListener("click", (e) => {
     if (e.target === elModalSummary) closeSummary();
   });
+  elBtnSummaryReviewWeak.addEventListener("click", () => {
+    closeSummary();
+    const targets: WeakSpotRecord[] = [];
+    for (const k of pendingSummaryWeakKeys) {
+      const rec = progress.weakSpots[k];
+      if (rec) targets.push(rec);
+    }
+    if (targets.length > 0) {
+      startWeakSpotDrill(targets);
+    } else {
+      openIndexOnTab("weakspots");
+    }
+  });
+
+  elBtnDrillPrev.addEventListener("click", () => {
+    if (weakDrillIndex > 0) {
+      weakDrillIndex -= 1;
+      renderWeakDrillStep();
+    }
+  });
+  elBtnDrillNext.addEventListener("click", () => {
+    if (weakDrillIndex < weakDrillQueue.length - 1) {
+      weakDrillIndex += 1;
+      renderWeakDrillStep();
+    } else {
+      stopWeakSpotDrill();
+      showToast("أتممت جلسة التثبيت");
+    }
+  });
+  elBtnDrillClose.addEventListener("click", () => {
+    stopWeakSpotDrill();
+  });
+
   elBtnSummaryMarkReviewed.addEventListener("click", () => {
     if (pendingSummaryPages.length === 0) return;
     for (const p of pendingSummaryPages) {

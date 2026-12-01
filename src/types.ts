@@ -79,6 +79,8 @@ export interface WeakSpotRecord {
   errorClass: string;
   count: number;
   lastAt: number;
+  box?: number;
+  dueAt?: number;
 }
 
 export interface PageReviewMeta {
