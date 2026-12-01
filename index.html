@@ -346,20 +346,6 @@
             </div>
           </div>
 
-          <div id="summary-daily-card" class="summary-daily-card">
-            <div class="daily-ring-wrap" aria-hidden="true">
-              <svg class="daily-ring-svg" viewBox="0 0 44 44" width="48" height="48">
-                <circle class="daily-ring-track" cx="22" cy="22" r="18" />
-                <circle id="summary-daily-ring-fill" class="daily-ring-fill" cx="22" cy="22" r="18" />
-              </svg>
-              <span id="summary-daily-pct" class="daily-ring-pct">٠٪</span>
-            </div>
-            <div class="summary-daily-text">
-              <div id="summary-daily-title" class="summary-daily-title">الورد اليومي</div>
-              <div id="summary-daily-sub" class="setting-hint">٠ من ٥ صفحات اليوم</div>
-            </div>
-          </div>
-
           <div id="summary-mistakes-section" class="setting-group">
             <div class="setting-title">ملاحظات الجلسة</div>
             <div id="summary-error-groups" class="summary-error-groups hidden"></div>
@@ -483,6 +469,17 @@
             </button>
           </div>
 
+          <div id="setting-install-app" class="setting-group hidden">
+            <div class="setting-title">تثبيت التطبيق</div>
+            <div id="install-app-hint" class="setting-hint">ثبّت المصحف على شاشتك الرئيسية للوصول السريع والعمل دون إنترنت.</div>
+            <button id="btn-install-app" type="button" class="primary-small-btn hidden" style="width:100%;padding:11px">
+              ثبّت التطبيق
+            </button>
+            <div id="ios-install-hint" class="offline-box hidden">
+              لتثبيت التطبيق على iOS: اضغط زر <strong>المشاركة</strong> في أسفل المتصفح ثم اختر <strong>إضافة إلى الشاشة الرئيسية</strong>.
+            </div>
+          </div>
+
           <div class="credits-note">
             يعمل محرك التتبع الصوتي محلياً عبر
             <a href="https://tilawa.dev/" target="_blank" rel="noopener">Tilawa</a>
@@ -490,6 +487,75 @@
             <a href="https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/verses-by-page-number/" target="_blank" rel="noopener">Quran.com API</a>
             و<a href="https://alquran.cloud/api" target="_blank" rel="noopener">AlQuran Cloud</a>
             والاستماع عبر <a href="https://everyayah.com/" target="_blank" rel="noopener">EveryAyah</a>.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-onboarding" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="مرحباً بك في مصحف المراجعة">
+      <div class="modal-sheet onboarding-sheet">
+        <div class="modal-header">
+          <h2>مرحباً بك في مصحف المراجعة</h2>
+          <button id="close-onboarding" class="close-btn" type="button" aria-label="إغلاق">✕</button>
+        </div>
+
+        <div class="settings-body onboarding-body">
+          <div class="onboarding-steps-dots" aria-hidden="true">
+            <span class="ob-dot active" data-ob-dot="0"></span>
+            <span class="ob-dot" data-ob-dot="1"></span>
+            <span class="ob-dot" data-ob-dot="2"></span>
+          </div>
+
+          <div class="onboarding-step" data-ob-step="0">
+            <div class="onboarding-icon-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
+            </div>
+            <h3 class="onboarding-title">تسميع صوتي ذكي يعمل دون إنترنت</h3>
+            <p class="onboarding-desc">
+              تُخفى كلمات المصحف وتنكشف تلقائياً مع تلاوتك، وتُسجَّل مواضع الخطأ تلقائياً في قائمة «التثبيت» لمراجعتها بجدولة ذكية — وكل ذلك محلياً على جهازك دون الحاجة للإنترنت بعد التجهيز الأول.
+            </p>
+          </div>
+
+          <div class="onboarding-step hidden" data-ob-step="1">
+            <div class="onboarding-icon-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="2" width="6" height="12" rx="3" />
+                <path d="M5 10a7 7 0 0 0 14 0" />
+                <line x1="12" y1="17" x2="12" y2="21" />
+                <line x1="8" y1="21" x2="16" y2="21" />
+              </svg>
+            </div>
+            <h3 class="onboarding-title">إذن الميكروفون وخصوصيتك</h3>
+            <p class="onboarding-desc">
+              يحتاج التطبيق إلى إذن الميكروفون للاستماع لتلاوتك وتتبع الكلمات لحظياً. تتم المعالجة الصوتية بالكامل داخل متصفحك ولا يُرسَل أي تسجيل إلى أي خادم خارجي.
+            </p>
+            <button id="btn-ob-mic-test" type="button" class="secondary-full-btn">منح إذن الميكروفون الآن</button>
+            <div id="ob-mic-status" class="setting-hint hidden"></div>
+          </div>
+
+          <div class="onboarding-step hidden" data-ob-step="2">
+            <div class="onboarding-icon-badge" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+            </div>
+            <h3 class="onboarding-title">تجهيز نموذج التلاوة للعمل دون إنترنت</h3>
+            <p class="onboarding-desc">
+              يُحمَّل نموذج التعرف الصوتي مرة واحدة فقط ويُحفظ في ذاكرة الجهاز (حوالي ٢٥ ميجابايت للوضع المتوازن، أو ٦٨ ميجابايت للوضع عالي الدقة).
+            </p>
+            <div id="ob-offline-preview" class="offline-box">جاري التحقق من حالة الملفات...</div>
+            <button id="btn-ob-preload" type="button" class="secondary-full-btn">تحميل وتجهيز نموذج التلاوة الآن</button>
+          </div>
+
+          <div class="onboarding-footer">
+            <button id="btn-ob-prev" type="button" class="seg-btn hidden">السابق</button>
+            <button id="btn-ob-skip" type="button" class="seg-btn">تخطّي</button>
+            <button id="btn-ob-next" type="button" class="primary-small-btn onboarding-next-btn">التالي</button>
           </div>
         </div>
       </div>
