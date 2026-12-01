@@ -28,7 +28,6 @@ export interface RecitationCallbacks {
 
 export interface StartEngineOptions {
   lockToPage: boolean;
-  strictSequence: boolean;
   modelTier: ModelTier;
   vadEnabled: boolean;
   startSurah?: number;
@@ -208,7 +207,7 @@ export class TilawaController {
       const tilawa = await this.ensureLoaded(callbacks.onProgress, options.modelTier);
 
       let session: TilawaSession;
-      const useMemorization = (options.lockToPage || options.strictSequence) && page.ayahs.length > 0;
+      const useMemorization = options.lockToPage && page.ayahs.length > 0;
       if (useMemorization) {
         const targetSurah = options.startSurah ?? page.ayahs[0].surah;
         const surahAyahs = page.ayahs.filter((a) => a.surah === targetSurah);

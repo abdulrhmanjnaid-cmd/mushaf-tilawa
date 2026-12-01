@@ -104,7 +104,6 @@ export interface AppSettings {
   layout: "mushaf" | "large";
   reciter: ReciterId;
   mistakeSoundEnabled: boolean;
-  strictSequence: boolean;
   modelTier: ModelTier;
   vadEnabled: boolean;
   darkLowContrast: boolean;
