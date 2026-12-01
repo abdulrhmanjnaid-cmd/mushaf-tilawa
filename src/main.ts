@@ -558,18 +558,22 @@ function extractWaqfMarks(rawWord: string, trailingMark?: string): { cleanWord: 
 }
 
 let focusFitTimer: number | null = null;
+let suppressResizeFit = false;
 
 function setFocusMode(enabled: boolean): void {
   isFocusMode = enabled;
+  suppressResizeFit = true;
+  elAppShell.classList.add("focus-transitioning");
   elAppShell.classList.toggle("focus-mode", enabled);
   elFocusFloatBar.setAttribute("aria-hidden", enabled ? "false" : "true");
   elBtnFocusMic.classList.toggle("recording", tilawa.isListening);
   if (focusFitTimer !== null) window.clearTimeout(focusFitTimer);
-  requestAnimationFrame(() => fitMushafToScreen());
   focusFitTimer = window.setTimeout(() => {
     focusFitTimer = null;
+    suppressResizeFit = false;
+    elAppShell.classList.remove("focus-transitioning");
     fitMushafToScreen();
-  }, 300);
+  }, 290);
 }
 
 function cleanSurahNameUi(name: string): string {
@@ -1760,10 +1764,15 @@ function fitMushafToScreen(): void {
   const finalSize = Math.max(12, best - 0.4);
   document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
 
-  // Center genuinely sparse lines (e.g. short surah endings on last pages) instead of over-stretching gaps
+  // Center sparse lines ONLY on the final short-surah pages (596..604); keep pages 1..595 untouched
+  const isShortSurahTail = (currentPage?.pageNumber ?? 0) >= 596;
   for (const line of lines) {
     if (line.dataset.alwaysCentered === "1") {
       line.classList.add("mushaf-line-centered");
+      continue;
+    }
+    if (!isShortSurahTail) {
+      line.classList.remove("mushaf-line-centered");
       continue;
     }
     const lineW = line.clientWidth;
@@ -1772,7 +1781,7 @@ function fitMushafToScreen(): void {
     for (const child of Array.from(line.children)) {
       childrenW += (child as HTMLElement).offsetWidth;
     }
-    line.classList.toggle("mushaf-line-centered", childrenW < lineW * 0.72);
+    line.classList.toggle("mushaf-line-centered", childrenW < lineW * 0.70);
   }
 
   positionWaqfMarks();
@@ -3674,7 +3683,12 @@ function bindEvents(): void {
   setupSwipeNavigation();
   window.addEventListener("resize", () => requestAnimationFrame(() => fitMushafToScreen()));
   if (typeof ResizeObserver !== "undefined") {
-    const ro = new ResizeObserver(() => requestAnimationFrame(() => fitMushafToScreen()));
+    const ro = new ResizeObserver(() => {
+      if (suppressResizeFit) return;
+      requestAnimationFrame(() => {
+        if (!suppressResizeFit) fitMushafToScreen();
+      });
+    });
     ro.observe(elMushafStage);
   }
   if (document.fonts?.ready) {

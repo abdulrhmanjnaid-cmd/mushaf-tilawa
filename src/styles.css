@@ -3561,45 +3561,50 @@ input[type="range"]::-moz-range-thumb {
 
 /* ===== Polish Pass 3: Smooth Focus Mode Transition & Smooth Theme Switching ===== */
 
-/* Smooth Focus Mode enter/exit transitions */
+/* Smooth GPU-Friendly Focus Mode enter/exit transitions (no ResizeObserver thrashing) */
 .top-bar {
-  max-height: 76px;
-  opacity: 1;
-  transform: translateY(0);
+  will-change: transform, opacity;
   transition:
-    max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.22s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    padding-top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    padding-bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    border-bottom-color 0.22s ease;
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease,
+    margin-top 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .app-shell.focus-mode .top-bar {
   display: flex;
-  max-height: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-  border-bottom-color: transparent;
   opacity: 0;
   transform: translateY(-100%);
-  overflow: hidden;
+  margin-top: calc(-57px - env(safe-area-inset-top, 0px));
   pointer-events: none;
+}
+
+.app-shell.focus-transitioning .top-bar,
+.app-shell.focus-transitioning .bottom-dock {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.bottom-dock {
+  will-change: transform, opacity;
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
 }
 
 .mushaf-stage {
   transition:
-    padding-top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    padding-bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    padding-top 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-bottom 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .focus-float-bar {
   opacity: 0;
-  transform: translateY(18px) scale(0.92);
+  transform: translateY(16px) scale(0.92);
   pointer-events: none;
+  will-change: transform, opacity;
   transition:
-    opacity 0.24s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.22s ease,
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .app-shell.focus-mode .focus-float-bar {
