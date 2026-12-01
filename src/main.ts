@@ -1336,12 +1336,54 @@ function applyLayout(layout: "mushaf" | "large"): void {
   if (currentPage) fitMushafToScreen();
 }
 
+// يرفع كل علامة وقف فوق تشكيل آخر حرفين من كلمتها بالضبط (قياس حبر الخط عبر canvas)،
+// فلا تتداخل مع الهمزات والضمات العالية، وتبقى منخفضة حيث لا حاجة للارتفاع.
+let waqfMeasureCtx: CanvasRenderingContext2D | null = null;
+const COMBINING_RE = /[\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08FF]/;
+
+function positionWaqfMarks(): void {
+  const marks = document.querySelectorAll<HTMLElement>(".waqf-mark");
+  if (marks.length === 0) return;
+  if (!waqfMeasureCtx) waqfMeasureCtx = document.createElement("canvas").getContext("2d");
+  const ctx = waqfMeasureCtx;
+  if (!ctx) return;
+  ctx.direction = "rtl";
+
+  marks.forEach((mark) => {
+    const token = mark.parentElement;
+    const glyph = mark.firstElementChild as HTMLElement | null;
+    if (!token || !glyph) return;
+    const text = token.firstChild?.textContent ?? "";
+    if (!text) return;
+
+    // آخر حرفين أساسيين مع كل علاماتهما
+    let baseCount = 0;
+    let start = text.length;
+    while (start > 0 && baseCount < 2) {
+      start -= 1;
+      if (!COMBINING_RE.test(text[start])) baseCount += 1;
+    }
+    const tail = text.slice(start);
+
+    const cs = getComputedStyle(token);
+    const size = parseFloat(cs.fontSize) || 20;
+    ctx.font = `${size}px ${cs.fontFamily}`;
+    const ascent = ctx.measureText(tail).actualBoundingBoxAscent;
+
+    const minLift = size * 0.86; // الارتفاع الافتراضي
+    const maxLift = size * 1.45; // سقف يمنع الاصطدام بالسطر الأعلى
+    const lift = Math.min(maxLift, Math.max(minLift, (Number.isFinite(ascent) ? ascent : 0) + size * 0.12));
+    glyph.style.bottom = `${lift.toFixed(1)}px`;
+  });
+}
+
 function fitMushafToScreen(): void {
   const large = settings.layout === "large";
   elMushafContent.classList.toggle("large-mode", large);
   if (large) {
     elMushafContent.classList.remove("scrollable-fallback");
     document.documentElement.style.setProperty("--mushaf-font-size", `${settings.fontSize}px`);
+    positionWaqfMarks();
     return;
   }
   const grid = elMushafContent.querySelector<HTMLElement>(".mushaf-lines-grid");
@@ -1396,6 +1438,7 @@ function fitMushafToScreen(): void {
   grid.style.flex = prevFlex;
   const finalSize = Math.max(12, best - 0.4);
   document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
+  positionWaqfMarks();
 }
 
 function renderPage(pageNum: number, preserveRevealState = false): void {
