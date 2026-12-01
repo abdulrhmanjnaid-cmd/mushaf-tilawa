@@ -3558,3 +3558,78 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 999px;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 65%, transparent), transparent);
 }
+
+/* ===== Polish Pass 3: Smooth Focus Mode Transition & Smooth Theme Switching ===== */
+
+/* Smooth Focus Mode enter/exit transitions */
+.top-bar {
+  max-height: 76px;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-bottom-color 0.22s ease;
+}
+
+.app-shell.focus-mode .top-bar {
+  display: flex;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-bottom-color: transparent;
+  opacity: 0;
+  transform: translateY(-100%);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.mushaf-stage {
+  transition:
+    padding-top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    padding-bottom 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.focus-float-bar {
+  opacity: 0;
+  transform: translateY(18px) scale(0.92);
+  pointer-events: none;
+  transition:
+    opacity 0.24s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-shell.focus-mode .focus-float-bar {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+/* Smooth crossfade when switching between Paper, Light, Dark & Dark-Comfort themes */
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning .app-shell,
+html.theme-transitioning .top-bar,
+html.theme-transitioning .meta-pill,
+html.theme-transitioning .mushaf-stage,
+html.theme-transitioning .mushaf-page,
+html.theme-transitioning .bottom-dock,
+html.theme-transitioning .dock-pill,
+html.theme-transitioning .dock-btn,
+html.theme-transitioning .modal-sheet,
+html.theme-transitioning .surah-banner,
+html.theme-transitioning .basmala-line,
+html.theme-transitioning .status-chip,
+html.theme-transitioning .seg-btn,
+html.theme-transitioning .offline-box,
+html.theme-transitioning .footer-page-num,
+html.theme-transitioning .focus-float-bar {
+  transition:
+    background-color 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.28s ease,
+    border-color 0.32s ease,
+    box-shadow 0.32s ease !important;
+}

@@ -557,12 +557,19 @@ function extractWaqfMarks(rawWord: string, trailingMark?: string): { cleanWord: 
   return { cleanWord, waqfLabels: labels };
 }
 
+let focusFitTimer: number | null = null;
+
 function setFocusMode(enabled: boolean): void {
   isFocusMode = enabled;
   elAppShell.classList.toggle("focus-mode", enabled);
-  elFocusFloatBar.classList.toggle("hidden", !enabled);
+  elFocusFloatBar.setAttribute("aria-hidden", enabled ? "false" : "true");
   elBtnFocusMic.classList.toggle("recording", tilawa.isListening);
+  if (focusFitTimer !== null) window.clearTimeout(focusFitTimer);
   requestAnimationFrame(() => fitMushafToScreen());
+  focusFitTimer = window.setTimeout(() => {
+    focusFitTimer = null;
+    fitMushafToScreen();
+  }, 300);
 }
 
 function cleanSurahNameUi(name: string): string {
@@ -1280,7 +1287,19 @@ function applyModelTierUi(tier: ModelTier): void {
   });
 }
 
+let themeTransitionTimer: number | null = null;
+
+function triggerThemeTransition(): void {
+  document.documentElement.classList.add("theme-transitioning");
+  if (themeTransitionTimer !== null) window.clearTimeout(themeTransitionTimer);
+  themeTransitionTimer = window.setTimeout(() => {
+    document.documentElement.classList.remove("theme-transitioning");
+    themeTransitionTimer = null;
+  }, 360);
+}
+
 function applyDarkLowContrast(enabled: boolean): void {
+  if (settings.darkLowContrast !== enabled) triggerThemeTransition();
   settings.darkLowContrast = enabled;
   document.documentElement.setAttribute("data-dark-comfort", enabled ? "true" : "false");
   elToggleDarkLowContrast.checked = enabled;
@@ -1293,6 +1312,7 @@ function applyDarkLowContrast(enabled: boolean): void {
 }
 
 function applyTheme(theme: ThemeMode): void {
+  if (settings.theme !== theme) triggerThemeTransition();
   settings.theme = theme;
   document.documentElement.setAttribute("data-theme", theme);
   const themeColors: Record<ThemeMode, string> = {
@@ -1539,6 +1559,7 @@ function renderLinesDom(lines: MushafLine[], pageNumber: number): DocumentFragme
     row.className = "mushaf-line";
     if (pageNumber <= 2 || line.items.length <= 3) {
       row.classList.add("mushaf-line-centered");
+      row.dataset.alwaysCentered = "1";
     }
 
     for (const item of line.items) {
@@ -1738,6 +1759,22 @@ function fitMushafToScreen(): void {
   grid.style.flex = prevFlex;
   const finalSize = Math.max(12, best - 0.4);
   document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
+
+  // Center genuinely sparse lines (e.g. short surah endings on last pages) instead of over-stretching gaps
+  for (const line of lines) {
+    if (line.dataset.alwaysCentered === "1") {
+      line.classList.add("mushaf-line-centered");
+      continue;
+    }
+    const lineW = line.clientWidth;
+    if (lineW <= 0) continue;
+    let childrenW = 0;
+    for (const child of Array.from(line.children)) {
+      childrenW += (child as HTMLElement).offsetWidth;
+    }
+    line.classList.toggle("mushaf-line-centered", childrenW < lineW * 0.72);
+  }
+
   positionWaqfMarks();
   pendingPageFit = false;
   updateWordCursorPill(true);
