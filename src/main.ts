@@ -277,7 +277,7 @@ function openModal(modal: HTMLElement): void {
   if (document.activeElement instanceof HTMLElement && !modal.contains(document.activeElement)) {
     modalPrevFocus.set(modal, document.activeElement);
   }
-  elPageScrubber.classList.add("hidden");
+  setScrubberOpen(false);
   const prevTimer = modalCloseTimers.get(modal);
   if (prevTimer !== undefined) {
     window.clearTimeout(prevTimer);
@@ -320,9 +320,13 @@ function animatePageTurn(direction: "next" | "prev" | "fade"): void {
 
 const elFooterPageNum = $<HTMLButtonElement>("footer-page-num");
 const elPageScrubber = $<HTMLDivElement>("page-scrubber");
+const elScrubberPagePill = $<HTMLSpanElement>("scrubber-page-pill");
 const elScrubberPreview = $<HTMLSpanElement>("scrubber-preview");
+const elScrubberJuz = $<HTMLSpanElement>("scrubber-juz");
 const elScrubberRange = $<HTMLInputElement>("scrubber-range");
 const elCloseScrubber = $<HTMLButtonElement>("close-scrubber");
+const elScrubberStepPrev = $<HTMLButtonElement>("scrubber-step-prev");
+const elScrubberStepNext = $<HTMLButtonElement>("scrubber-step-next");
 const elMicWaveBars = Array.from(document.querySelectorAll<HTMLSpanElement>("#mic-wave .wave-bar"));
 const elBtnReviewed = $<HTMLButtonElement>("btn-reviewed");
 
@@ -558,6 +562,7 @@ function extractWaqfMarks(rawWord: string, trailingMark?: string): { cleanWord: 
 }
 
 let focusFitTimer: number | null = null;
+let focusCursorRaf: number | null = null;
 let suppressResizeFit = false;
 
 function setFocusMode(enabled: boolean): void {
@@ -567,10 +572,26 @@ function setFocusMode(enabled: boolean): void {
   elAppShell.classList.toggle("focus-mode", enabled);
   elFocusFloatBar.setAttribute("aria-hidden", enabled ? "false" : "true");
   elBtnFocusMic.classList.toggle("recording", tilawa.isListening);
+
+  if (focusCursorRaf !== null) cancelAnimationFrame(focusCursorRaf);
+  const syncCursorFrame = () => {
+    updateWordCursorPill(true);
+    if (suppressResizeFit) {
+      focusCursorRaf = requestAnimationFrame(syncCursorFrame);
+    } else {
+      focusCursorRaf = null;
+    }
+  };
+  focusCursorRaf = requestAnimationFrame(syncCursorFrame);
+
   if (focusFitTimer !== null) window.clearTimeout(focusFitTimer);
   focusFitTimer = window.setTimeout(() => {
     focusFitTimer = null;
     suppressResizeFit = false;
+    if (focusCursorRaf !== null) {
+      cancelAnimationFrame(focusCursorRaf);
+      focusCursorRaf = null;
+    }
     elAppShell.classList.remove("focus-transitioning");
     fitMushafToScreen();
   }, 290);
@@ -2502,13 +2523,25 @@ function updateTabIndicator(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): 
   elTabsIndicator.style.transform = `translateX(-${idx * 100}%)`;
 }
 
+function setScrubberOpen(open: boolean): void {
+  elPageScrubber.classList.toggle("is-open", open);
+  elPageScrubber.setAttribute("aria-hidden", open ? "false" : "true");
+}
+
 function updateScrubberPreview(pageNum: number): void {
-  const data = repo?.pages.get(pageNum);
+  const safePage = Math.max(1, Math.min(604, pageNum));
+  const data = repo?.pages.get(safePage);
   const surahText = data?.surahs.length
     ? cleanSurahNameUi(data.surahs[0].name)
     : "المصحف الشريف";
   const juzNum = data?.juz ?? 1;
-  elScrubberPreview.textContent = `${surahText} · ص ${toArabicDigits(pageNum)} · جزء ${toArabicDigits(juzNum)}`;
+  elScrubberPagePill.textContent = `ص ${toArabicDigits(safePage)}`;
+  elScrubberPreview.textContent = surahText;
+  elScrubberJuz.textContent = `الجزء ${toArabicDigits(juzNum)}`;
+  const pct = ((safePage - 1) / 603) * 100;
+  elScrubberRange.style.setProperty("--scrubber-pct", `${pct.toFixed(2)}%`);
+  elScrubberStepPrev.disabled = safePage <= 1;
+  elScrubberStepNext.disabled = safePage >= 604;
 }
 
 function setupSheetDragDismiss(): void {
@@ -3067,6 +3100,10 @@ function bindEvents(): void {
     if (e.key !== "Escape") return;
     if (!elModalOnboarding.classList.contains("hidden")) {
       finishOnboarding();
+      return;
+    }
+    if (elPageScrubber.classList.contains("is-open")) {
+      setScrubberOpen(false);
       return;
     }
     if (isFocusMode) {
@@ -3656,27 +3693,50 @@ function bindEvents(): void {
   });
 
   // ===== شريط التمرير السريع للصفحات (Quick Page Scrubber) =====
-  elFooterPageNum.addEventListener("click", () => {
+  elFooterPageNum.addEventListener("click", (e) => {
+    e.stopPropagation();
     if (!currentPage) return;
-    const willOpen = elPageScrubber.classList.contains("hidden");
-    elPageScrubber.classList.toggle("hidden", !willOpen);
+    const willOpen = !elPageScrubber.classList.contains("is-open");
     if (willOpen) {
       elScrubberRange.value = String(currentPage.pageNumber);
       updateScrubberPreview(currentPage.pageNumber);
     }
+    setScrubberOpen(willOpen);
   });
   elCloseScrubber.addEventListener("click", () => {
-    elPageScrubber.classList.add("hidden");
+    setScrubberOpen(false);
   });
   elScrubberRange.addEventListener("input", () => {
     updateScrubberPreview(Number(elScrubberRange.value));
   });
   elScrubberRange.addEventListener("change", () => {
     const targetPage = Number(elScrubberRange.value);
-    elPageScrubber.classList.add("hidden");
-    if (targetPage >= 1 && targetPage <= 604) {
+    setScrubberOpen(false);
+    if (targetPage >= 1 && targetPage <= 604 && targetPage !== currentPage?.pageNumber) {
       void navigateToPage(targetPage);
     }
+  });
+  elScrubberStepPrev.addEventListener("click", () => {
+    const next = Math.max(1, Number(elScrubberRange.value) - 1);
+    elScrubberRange.value = String(next);
+    updateScrubberPreview(next);
+    if (next !== currentPage?.pageNumber) {
+      void navigateToPage(next);
+    }
+  });
+  elScrubberStepNext.addEventListener("click", () => {
+    const next = Math.min(604, Number(elScrubberRange.value) + 1);
+    elScrubberRange.value = String(next);
+    updateScrubberPreview(next);
+    if (next !== currentPage?.pageNumber) {
+      void navigateToPage(next);
+    }
+  });
+  elMushafStage.addEventListener("click", (e) => {
+    if (!elPageScrubber.classList.contains("is-open")) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("#footer-page-num") || target?.closest("#page-scrubber")) return;
+    setScrubberOpen(false);
   });
 
   setupSheetDragDismiss();
