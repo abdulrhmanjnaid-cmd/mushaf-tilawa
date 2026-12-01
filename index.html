@@ -82,6 +82,18 @@
 
       <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+      <div id="weak-drill-bar" class="weak-drill-bar hidden" role="region" aria-label="جلسة تثبيت المواضع">
+        <div class="weak-drill-info">
+          <span id="weak-drill-counter" class="weak-drill-counter">١ / ١</span>
+          <span id="weak-drill-meta" class="weak-drill-meta">جلسة تثبيت</span>
+        </div>
+        <div class="weak-drill-actions">
+          <button id="btn-drill-prev" class="weak-drill-btn" type="button" aria-label="الموضع السابق" title="الموضع السابق">السابق</button>
+          <button id="btn-drill-next" class="weak-drill-btn weak-drill-next" type="button" aria-label="الموضع التالي" title="الموضع التالي">التالي</button>
+          <button id="btn-drill-close" class="weak-drill-close" type="button" aria-label="إنهاء جلسة التثبيت" title="إنهاء جلسة التثبيت">✕</button>
+        </div>
+      </div>
+
       <main id="mushaf-stage" class="mushaf-stage">
         <article id="mushaf-page" class="mushaf-page page-odd">
           <div class="mushaf-page-frame">
@@ -334,12 +346,28 @@
             </div>
           </div>
 
+          <div id="summary-daily-card" class="summary-daily-card">
+            <div class="daily-ring-wrap" aria-hidden="true">
+              <svg class="daily-ring-svg" viewBox="0 0 44 44" width="48" height="48">
+                <circle class="daily-ring-track" cx="22" cy="22" r="18" />
+                <circle id="summary-daily-ring-fill" class="daily-ring-fill" cx="22" cy="22" r="18" />
+              </svg>
+              <span id="summary-daily-pct" class="daily-ring-pct">٠٪</span>
+            </div>
+            <div class="summary-daily-text">
+              <div id="summary-daily-title" class="summary-daily-title">الورد اليومي</div>
+              <div id="summary-daily-sub" class="setting-hint">٠ من ٥ صفحات اليوم</div>
+            </div>
+          </div>
+
           <div id="summary-mistakes-section" class="setting-group">
             <div class="setting-title">ملاحظات الجلسة</div>
+            <div id="summary-error-groups" class="summary-error-groups hidden"></div>
             <div id="summary-mistakes-list" class="summary-mistakes-list"></div>
           </div>
 
           <div class="summary-actions">
+            <button id="btn-summary-review-weak" type="button" class="primary-small-btn hidden" style="width:100%;padding:12px">راجع المواضع الضعيفة الآن</button>
             <button id="btn-summary-mark-reviewed" type="button" class="primary-small-btn" style="width:100%;padding:12px">تسجيل الصفحات كمُراجعة</button>
             <button id="btn-summary-close" type="button" class="secondary-full-btn">إغلاق</button>
           </div>
