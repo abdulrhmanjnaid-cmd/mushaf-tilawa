@@ -240,8 +240,12 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 
 const elMetaSurah = $<HTMLSpanElement>("meta-surah");
 const elMetaSub = $<HTMLSpanElement>("meta-sub");
-const elStatusDot = $<HTMLSpanElement>("status-dot");
 const elStatusText = $<HTMLSpanElement>("status-text");
+const elStatusChip = $<HTMLDivElement>("status-chip");
+const elStatusChipIcon = $<HTMLSpanElement>("status-chip-icon");
+const elStatusChipText = $<HTMLSpanElement>("status-chip-text");
+const elStatusChipDots = $<HTMLSpanElement>("status-chip-dots");
+const elStatusChipDotItems = Array.from(elStatusChipDots.querySelectorAll<HTMLSpanElement>(".chip-dot"));
 const elProgressCounter = $<HTMLSpanElement>("progress-counter");
 const elMistakeBadge = $<HTMLButtonElement>("mistake-badge");
 const elDownloadBanner = $<HTMLDivElement>("download-banner");
@@ -255,7 +259,6 @@ const elPageFrame = document.querySelector<HTMLDivElement>(".mushaf-page-frame")
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
 
 const elAppShell = $<HTMLDivElement>("app");
-const elBtnDarkComfort = $<HTMLButtonElement>("btn-dark-comfort");
 const elBtnFocusMode = $<HTMLButtonElement>("btn-focus-mode");
 const elFocusFloatBar = $<HTMLDivElement>("focus-float-bar");
 const elBtnFocusMic = $<HTMLButtonElement>("btn-focus-mic");
@@ -531,10 +534,108 @@ function setDownloadProgress(visible: boolean, label = "", fraction = 0): void {
   elDownloadFill.style.width = `${pct}%`;
 }
 
+type StatusChipState = "idle" | "loading" | "listening" | "locked" | "warn" | "error";
+
+const STATUS_CHIP_ICONS: Record<StatusChipState, string> = {
+  idle: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="12" x2="15" y2="12"/></svg>',
+  loading: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>',
+  listening: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+  locked: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+  error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+};
+
+let statusHideTimer: number | null = null;
+
+function resolveStatusDisplay(
+  text: string,
+  dotClass: "" | "listening" | "locked" | "warn"
+): { state: StatusChipState; label: string; relocateProgress: number | null; autoHideMs: number | null; show: boolean } {
+  if (text.includes("تعذّر")) {
+    return { state: "error", label: "تعذّر التشغيل", relocateProgress: null, autoHideMs: 4000, show: true };
+  }
+  if (text.startsWith("جاري تجهيز")) {
+    return { state: "loading", label: "جاري التجهيز…", relocateProgress: null, autoHideMs: null, show: true };
+  }
+  if (dotClass === "warn") {
+    if (text.includes("موضع آخر")) {
+      const covered = relocCand ? Math.min(RELOCATE_WORDS, Math.max(1, relocCand.lastOrd - relocCand.startOrd + 1)) : 1;
+      return {
+        state: "warn",
+        label: `قراءتك في موضع آخر (${toArabicDigits(covered)}/${toArabicDigits(RELOCATE_WORDS)})`,
+        relocateProgress: covered,
+        autoHideMs: null,
+        show: true,
+      };
+    }
+    if (text.includes("الكلمة المتجاوَزة")) {
+      return { state: "warn", label: "توقّف عند الكلمة المتجاوَزة", relocateProgress: null, autoHideMs: null, show: true };
+    }
+    if (text.includes("توقّف التتبع")) {
+      return { state: "warn", label: "توقّف التتبع — أعد الكلمة", relocateProgress: null, autoHideMs: null, show: true };
+    }
+    if (text.includes("التأكد من الموضع")) {
+      return { state: "warn", label: "جاري التأكد من الموضع…", relocateProgress: null, autoHideMs: null, show: true };
+    }
+    if (text.includes("إعادة التتبع")) {
+      return { state: "warn", label: "أكمل القراءة لإعادة التتبع…", relocateProgress: null, autoHideMs: null, show: true };
+    }
+    const shortWarn = text.length > 30 ? `${text.slice(0, 29)}…` : text;
+    return { state: "warn", label: shortWarn, relocateProgress: null, autoHideMs: null, show: true };
+  }
+  if (dotClass === "locked") {
+    const label = text.includes("الموضع الجديد") ? "تم الانتقال للموضع الجديد" : "تتبّع مثبّت";
+    return { state: "locked", label, relocateProgress: null, autoHideMs: null, show: true };
+  }
+  if (dotClass === "listening") {
+    const label = text.includes("مقفل على الصفحة") ? "أستمع (مقفل على الصفحة)…" : "أستمع…";
+    return { state: "listening", label, relocateProgress: null, autoHideMs: null, show: true };
+  }
+  if (text.includes("توقّف الاستماع")) {
+    return { state: "idle", label: "توقّف الاستماع", relocateProgress: null, autoHideMs: 2500, show: true };
+  }
+  return { state: "idle", label: text, relocateProgress: null, autoHideMs: null, show: false };
+}
+
 function setStatus(text: string, dotClass: "" | "listening" | "locked" | "warn" = ""): void {
   elStatusText.textContent = text;
-  elStatusDot.title = text;
-  elStatusDot.className = `status-dot ${dotClass}`.trim();
+  const info = resolveStatusDisplay(text, dotClass);
+
+  if (statusHideTimer !== null) {
+    window.clearTimeout(statusHideTimer);
+    statusHideTimer = null;
+  }
+
+  elStatusChip.dataset.state = info.state;
+  elStatusChip.setAttribute("aria-label", text);
+  elStatusChipIcon.innerHTML = STATUS_CHIP_ICONS[info.state];
+  elStatusChipText.textContent = info.label;
+
+  if (info.relocateProgress !== null) {
+    const filledCount = info.relocateProgress;
+    elStatusChipDots.classList.remove("hidden");
+    elStatusChipDotItems.forEach((dot, idx) => {
+      dot.classList.toggle("is-filled", idx < filledCount);
+    });
+  } else {
+    elStatusChipDots.classList.add("hidden");
+  }
+
+  elBtnMic.dataset.status = info.state;
+  elBtnFocusMic.dataset.status = info.state;
+
+  if (!info.show) {
+    elStatusChip.classList.add("is-hidden");
+    return;
+  }
+
+  elStatusChip.classList.remove("is-hidden");
+  if (info.autoHideMs !== null) {
+    statusHideTimer = window.setTimeout(() => {
+      elStatusChip.classList.add("is-hidden");
+      statusHideTimer = null;
+    }, info.autoHideMs);
+  }
 }
 
 function buildSearchIndex(): SearchableAyah[] {
@@ -1023,8 +1124,6 @@ function applyDarkLowContrast(enabled: boolean): void {
   settings.darkLowContrast = enabled;
   document.documentElement.setAttribute("data-dark-comfort", enabled ? "true" : "false");
   elToggleDarkLowContrast.checked = enabled;
-  elBtnDarkComfort.classList.toggle("is-active", enabled);
-  elBtnDarkComfort.setAttribute("aria-pressed", enabled ? "true" : "false");
   if (settings.theme === "dark") {
     document
       .querySelector('meta[name="theme-color"]')
@@ -1065,6 +1164,10 @@ function applyHideMode(mode: HideMode, resetCurrentPage = true): void {
 
   elModeLabel.textContent = safeMode === "none" ? "ظاهر" : "مخفي";
   elBtnToggleMode.classList.toggle("is-active", safeMode === "all");
+  elBtnToggleMode.setAttribute(
+    "aria-label",
+    safeMode === "none" ? "إخفاء كلمات الصفحة" : "إظهار كلمات الصفحة"
+  );
   saveSettings(settings);
 
   if (resetCurrentPage && currentPage) {
@@ -1863,6 +1966,7 @@ async function stopListening(suppressSummary = false): Promise<void> {
   elBtnFocusMic.classList.remove("recording");
   elBtnMic.setAttribute("aria-label", "بدء التلاوة");
   elMicRing.style.transform = "scale(1)";
+  elMicRing.style.removeProperty("--mic-ring-opacity");
   setStatus("توقّف الاستماع", "");
 
   if (!suppressSummary && activeSession && !testRange && activeSession.wordsReached.size >= 5) {
@@ -1988,6 +2092,7 @@ async function startListeningSession(): Promise<void> {
     onMicLevel: (db) => {
       const norm = Math.max(0, Math.min(1, (db + 55) / 45));
       elMicRing.style.transform = `scale(${(1 + norm * 0.35).toFixed(2)})`;
+      elMicRing.style.setProperty("--mic-ring-opacity", (0.38 + norm * 0.57).toFixed(2));
       if (elMicWaveBars.length === 3) {
         const h1 = Math.round(7 + norm * 11);
         const h2 = Math.round(10 + norm * 14);
@@ -2001,6 +2106,7 @@ async function startListeningSession(): Promise<void> {
       elBtnMic.classList.remove("recording");
       elBtnFocusMic.classList.remove("recording");
       elMicRing.style.transform = "scale(1)";
+  elMicRing.style.removeProperty("--mic-ring-opacity");
       setDownloadProgress(false);
       setStatus("تعذّر التشغيل", "warn");
       showToast(msg, true);
@@ -2494,12 +2600,6 @@ function registerServiceWorker(): void {
 function bindEvents(): void {
   elBtnMic.addEventListener("click", () => {
     void toggleListening();
-  });
-
-  elBtnDarkComfort.addEventListener("click", () => {
-    const next = !settings.darkLowContrast;
-    applyDarkLowContrast(next);
-    showToast(next ? "تم تفعيل وضع تقليل التباين لراحة العين" : "تمت العودة للتباين العادي");
   });
 
   elBtnFocusMode.addEventListener("click", () => {
