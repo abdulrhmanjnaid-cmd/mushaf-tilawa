@@ -3094,8 +3094,12 @@ function bindEvents(): void {
 
 // يحمّل خط المصحف المدني (مجمع الملك فهد) إن وُضع في public/fonts — هو الأدق في مواضع علامات الوقف والحروف الصغيرة.
 // إن لم يوجد الملف يبقى التطبيق على خط Amiri Quran دون أي خطأ.
+// معطّل افتراضياً: بعض نسخ الخط لا تدعم كل علامات النص (مثل علامة الألف الساكنة) فتظهر كنقاط ◉.
+// فعّله فقط إذا جرّبت ملف خط وتأكدت أنه يعرض النص كاملاً: غيّر القيمة إلى true.
+const ENABLE_HAFS_FONT = false;
+
 async function loadAuthenticMushafFont(): Promise<void> {
-  if (typeof FontFace === "undefined") return;
+  if (!ENABLE_HAFS_FONT || typeof FontFace === "undefined") return;
   const candidates = ["./fonts/UthmanicHafs.woff2", "./fonts/UthmanicHafs.ttf", "./fonts/UthmanicHafs.otf"];
   for (const url of candidates) {
     try {
