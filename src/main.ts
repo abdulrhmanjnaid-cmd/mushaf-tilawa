@@ -3092,7 +3092,30 @@ function bindEvents(): void {
   }
 }
 
+// يحمّل خط المصحف المدني (مجمع الملك فهد) إن وُضع في public/fonts — هو الأدق في مواضع علامات الوقف والحروف الصغيرة.
+// إن لم يوجد الملف يبقى التطبيق على خط Amiri Quran دون أي خطأ.
+async function loadAuthenticMushafFont(): Promise<void> {
+  if (typeof FontFace === "undefined") return;
+  const candidates = ["./fonts/UthmanicHafs.woff2", "./fonts/UthmanicHafs.ttf", "./fonts/UthmanicHafs.otf"];
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, { cache: "force-cache" });
+      const type = res.headers.get("content-type") ?? "";
+      if (!res.ok || type.includes("text/html")) continue; // 404 أو صفحة بديلة وليست خطاً
+      const buf = await res.arrayBuffer();
+      const face = new FontFace("MushafHafs", buf, { display: "swap" });
+      await face.load();
+      document.fonts.add(face);
+      document.documentElement.classList.add("hafs-font");
+      return;
+    } catch {
+      // جرّب الصيغة التالية
+    }
+  }
+}
+
 async function init(): Promise<void> {
+  await Promise.race([loadAuthenticMushafFont(), new Promise<void>((r) => window.setTimeout(r, 1500))]);
   applyTheme(settings.theme);
   applyDarkLowContrast(settings.darkLowContrast);
   applyFontSize(settings.fontSize);
