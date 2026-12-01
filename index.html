@@ -46,13 +46,6 @@
         </div>
 
         <div class="top-actions">
-          <span id="status-dot" class="status-dot" title="جاهز"></span>
-          <button id="btn-dark-comfort" class="icon-btn dark-only-btn" type="button" aria-label="تقليل التباين لراحة العين" title="تقليل التباين لراحة العين">
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
           <button id="btn-test" class="icon-btn" type="button" aria-label="وضع الاختبار" title="وضع الاختبار">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
@@ -129,6 +122,19 @@
         </button>
       </div>
 
+      <div id="status-chip" class="status-chip is-hidden" role="status" aria-live="polite" data-state="idle" aria-label="جاهز">
+        <span id="status-chip-icon" class="status-chip-icon" aria-hidden="true"></span>
+        <span id="status-chip-text" class="status-chip-text">جاهز</span>
+        <span id="status-chip-dots" class="status-chip-dots hidden" aria-hidden="true">
+          <span class="chip-dot"></span>
+          <span class="chip-dot"></span>
+          <span class="chip-dot"></span>
+          <span class="chip-dot"></span>
+          <span class="chip-dot"></span>
+          <span class="chip-dot"></span>
+        </span>
+      </div>
+
       <nav class="bottom-dock" aria-label="أدوات المراجعة">
         <button id="btn-mic" class="mic-btn" type="button" aria-label="بدء التلاوة">
           <span id="mic-ring" class="mic-ring"></span>
@@ -153,28 +159,28 @@
           </div>
 
           <div class="dock-pill">
-            <button id="btn-reveal-word" class="dock-btn" type="button" title="إظهار الكلمة التالية">
+            <button id="btn-reveal-word" class="dock-btn" type="button" aria-label="إظهار الكلمة التالية" title="إظهار الكلمة التالية">
               <span class="dock-icon">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
               </span>
               <span class="dock-label">كلمة</span>
             </button>
 
-            <button id="btn-reveal-ayah" class="dock-btn" type="button" title="إظهار الآية كاملة">
+            <button id="btn-reveal-ayah" class="dock-btn" type="button" aria-label="إظهار الآية كاملة" title="إظهار الآية كاملة">
               <span class="dock-icon">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 10h16M4 14h16M4 18h10"/></svg>
               </span>
               <span class="dock-label">الآية</span>
             </button>
 
-            <button id="btn-toggle-mode" class="dock-btn" type="button" title="تبديل وضع الإخفاء">
+            <button id="btn-toggle-mode" class="dock-btn" type="button" aria-label="تبديل وضع الإخفاء" title="تبديل وضع الإخفاء">
               <span id="mode-icon" class="dock-icon">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
               </span>
               <span id="mode-label" class="dock-label">مخفي</span>
             </button>
 
-            <button id="btn-reset-page" class="dock-btn" type="button" title="إعادة إخفاء الصفحة">
+            <button id="btn-reset-page" class="dock-btn" type="button" aria-label="إعادة إخفاء الصفحة" title="إعادة إخفاء الصفحة">
               <span class="dock-icon">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
               </span>
