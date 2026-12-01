@@ -97,6 +97,8 @@
       <main id="mushaf-stage" class="mushaf-stage">
         <article id="mushaf-page" class="mushaf-page page-odd">
           <div class="mushaf-page-frame">
+            <div id="word-cursor-pill" class="word-cursor-pill" aria-hidden="true"></div>
+            <div class="page-turn-sheen" aria-hidden="true"></div>
             <div id="mushaf-content" class="mushaf-content">
               <div class="loading-placeholder">جاري تجهيز المصحف...</div>
             </div>
@@ -118,11 +120,18 @@
 
       <div id="focus-float-bar" class="focus-float-bar hidden" aria-label="أدوات وضع التركيز">
         <button id="btn-focus-mic" class="focus-pill-btn focus-mic-btn" type="button" aria-label="بدء أو إيقاف التلاوة" title="الميكروفون">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <span id="focus-mic-ring" class="mic-ring" aria-hidden="true"></span>
+          <span class="mic-ring-outer" aria-hidden="true"></span>
+          <svg class="focus-mic-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="2" width="6" height="12" rx="3" />
             <path d="M5 10a7 7 0 0 0 14 0" />
             <line x1="12" y1="17" x2="12" y2="21" />
           </svg>
+          <span id="focus-mic-wave" class="mic-wave focus-mic-wave" aria-hidden="true">
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+          </span>
         </button>
         <button id="btn-focus-exit" class="focus-pill-btn" type="button" aria-label="إظهار الأشرطة" title="إظهار الأشرطة">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
