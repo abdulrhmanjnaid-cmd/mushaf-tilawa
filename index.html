@@ -110,12 +110,27 @@
         </article>
       </main>
 
-      <div id="page-scrubber" class="page-scrubber hidden" role="region" aria-label="شريط التنقل السريع بين الصفحات">
+      <div id="page-scrubber" class="page-scrubber" role="region" aria-label="شريط التنقل السريع بين الصفحات" aria-hidden="true">
         <div class="scrubber-top">
-          <span id="scrubber-preview" class="scrubber-preview">سورة الفاتحة · ص ١ · جزء ١</span>
+          <div class="scrubber-info">
+            <span id="scrubber-page-pill" class="scrubber-page-pill">ص ١</span>
+            <div class="scrubber-meta">
+              <span id="scrubber-preview" class="scrubber-preview">سورة الفاتحة</span>
+              <span id="scrubber-juz" class="scrubber-juz">الجزء ١</span>
+            </div>
+          </div>
           <button id="close-scrubber" class="scrubber-close-btn" type="button" aria-label="إغلاق">✕</button>
         </div>
-        <input id="scrubber-range" type="range" min="1" max="604" value="1" dir="rtl" />
+        <div class="scrubber-slider-row">
+          <button id="scrubber-step-prev" class="scrubber-step-btn" type="button" aria-label="الصفحة السابقة" title="الصفحة السابقة">‹</button>
+          <input id="scrubber-range" type="range" min="1" max="604" value="1" dir="rtl" />
+          <button id="scrubber-step-next" class="scrubber-step-btn" type="button" aria-label="الصفحة التالية" title="الصفحة التالية">›</button>
+        </div>
+        <div class="scrubber-scale" aria-hidden="true">
+          <span>١</span>
+          <span>٣٠٢</span>
+          <span>٦٠٤</span>
+        </div>
       </div>
 
       <div id="focus-float-bar" class="focus-float-bar" aria-label="أدوات وضع التركيز" aria-hidden="true">
