@@ -1369,12 +1369,19 @@ function fitMushafToScreen(): void {
     const mid = (lo + hi) / 2;
     document.documentElement.style.setProperty("--mushaf-font-size", `${mid.toFixed(2)}px`);
 
+    // نقيس الكلمات نفسها لا scrollWidth: علامات الوقف المعلّقة قد تبرز بضعة بكسلات خارج السطر
+    // فتُفشل القياس عند كل الأحجام ويهبط الخط إلى الحد الأدنى.
     let fitsWidth = true;
     for (const line of lines) {
-      if (line.scrollWidth > containerW + 1) {
-        fitsWidth = false;
-        break;
+      const lr = line.getBoundingClientRect();
+      for (const child of Array.from(line.children)) {
+        const cr = (child as HTMLElement).getBoundingClientRect();
+        if (cr.left < lr.left - 1 || cr.right > lr.right + 1) {
+          fitsWidth = false;
+          break;
+        }
       }
+      if (!fitsWidth) break;
     }
     const fitsHeight = grid.scrollHeight <= containerH - 6;
 
