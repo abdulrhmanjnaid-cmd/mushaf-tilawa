@@ -1573,6 +1573,102 @@ function flagStrictSequenceMistake(expectedKey: string): void {
   showToast(`توقّف: أخطأت الموضع — أكمل من الكلمة المحددة (آية ${toArabicDigits(a)})`, true);
 }
 
+// ===== حارس المرساة: اكتشاف ثم قفل =====
+// أول قفل يحدد الموضع (مرساة). بعدها تُتجاهل القفزات البعيدة ويتجمد المؤشر عند الكلمة المتوقعة،
+// ولا ينتقل التطبيق إلى موضع آخر إلا إذا ثبتّ فيه RELOCATE_WORDS كلمات متتالية.
+const RELOCATE_WORDS = 6;
+const ANCHOR_BACK_WINDOW = 6; // تكرار كلمات سابقة مسموح
+const ANCHOR_FORWARD_WINDOW = 10; // تقدّم مسموح (يغطي تأخر النموذج على الهاتف وسقوط بعض الكلمات)
+const RELOCATE_TIMEOUT_MS = 7000;
+
+let wordOrdinal: Map<string, number> | null = null;
+let ordinalKeys: string[] = [];
+let anchorOrd = -1;
+let relocCand: { startOrd: number; lastOrd: number; at: number } | null = null;
+let anchorAlertCooldownUntil = 0;
+
+function ensureWordOrdinals(): void {
+  if (wordOrdinal || !repo) return;
+  const map = new Map<string, number>();
+  const keys: string[] = [];
+  for (let p = 1; p <= 604; p++) {
+    const pg = repo.pages.get(p);
+    if (!pg) continue;
+    for (const w of pg.allWords) {
+      if (!map.has(w.key)) {
+        map.set(w.key, keys.length);
+        keys.push(w.key);
+      }
+    }
+  }
+  wordOrdinal = map;
+  ordinalKeys = keys;
+}
+
+function resetAnchorGuard(): void {
+  anchorOrd = -1;
+  relocCand = null;
+}
+
+function anchorGuardAllows(surah: number, ayah: number, wordIndex: number): boolean {
+  ensureWordOrdinals();
+  const ord = wordOrdinal?.get(`${surah}:${ayah}:${wordIndex}`);
+  if (ord === undefined) return true; // موضع غير معروف: لا نعطّل التتبع
+
+  if (anchorOrd < 0) {
+    anchorOrd = ord; // أول قفل: يحدد الموضع
+    relocCand = null;
+    return true;
+  }
+
+  const delta = ord - anchorOrd;
+  if (delta >= -ANCHOR_BACK_WINDOW && delta <= ANCHOR_FORWARD_WINDOW) {
+    anchorOrd = Math.max(anchorOrd, ord);
+    relocCand = null;
+    return true;
+  }
+
+  // قراءة خارج الموضع المتوقع: نعدّ الكلمات المتتالية في الموضع الجديد
+  const now = Date.now();
+  let cand = relocCand;
+  if (
+    cand &&
+    now - cand.at <= RELOCATE_TIMEOUT_MS &&
+    ord - cand.lastOrd >= -1 &&
+    ord - cand.lastOrd <= 6
+  ) {
+    cand.lastOrd = Math.max(cand.lastOrd, ord);
+    cand.at = now;
+  } else {
+    cand = { startOrd: ord, lastOrd: ord, at: now };
+  }
+  relocCand = cand;
+  const covered = cand.lastOrd - cand.startOrd + 1;
+
+  if (covered >= RELOCATE_WORDS) {
+    anchorOrd = ord;
+    relocCand = null;
+    setStatus("تم الانتقال إلى الموضع الجديد", "locked");
+    return true;
+  }
+
+  // نبقى عند الكلمة المتوقعة ونحدّدها بدل القفز
+  const expectedKey = ordinalKeys[anchorOrd + 1];
+  if (expectedKey && activeWordKey !== expectedKey && getOrderedWordKeysOnPage().includes(expectedKey)) {
+    activeWordKey = expectedKey;
+    renderWordStates();
+  }
+  setStatus(
+    `قراءتك في موضع آخر (${toArabicDigits(covered)}/${toArabicDigits(RELOCATE_WORDS)}) — أعد من الكلمة المحددة أو أكمل هنا للانتقال`,
+    "warn"
+  );
+  if (covered === 1 && now >= anchorAlertCooldownUntil) {
+    anchorAlertCooldownUntil = now + 2600;
+    playMistakeAlert();
+  }
+  return false;
+}
+
 function revealUpToWord(
   surah: number,
   ayah: number,
@@ -1580,6 +1676,8 @@ function revealUpToWord(
   observedWord?: { surah: number; ayah: number; word: number }
 ): void {
   if (!repo || !currentPage) return;
+
+  if (!settings.strictSequence && !anchorGuardAllows(surah, ayah, wordIndex)) return;
 
   const orderedKeysBefore = getOrderedWordKeysOnPage();
   const wordPage = repo.getPageForAyah(surah, ayah);
@@ -1963,6 +2061,14 @@ async function startListeningSession(): Promise<void> {
   const pageOrderedForStart = getOrderedWordKeysOnPage();
   const firstHiddenIdxAtStart = pageOrderedForStart.findIndex((k) => !revealedKeys.has(k));
   strictLastReachedIdx = firstHiddenIdxAtStart > 0 ? firstHiddenIdxAtStart - 1 : -1;
+  // المرساة: آخر كلمة مكشوفة قبل أول كلمة مخفية (إن لم يوجد شيء مكشوف يحدد أول قفل الموضع)
+  ensureWordOrdinals();
+  resetAnchorGuard();
+  if (firstHiddenIdxAtStart > 0) {
+    const prevKey = pageOrderedForStart[firstHiddenIdxAtStart - 1];
+    const prevOrd = wordOrdinal?.get(prevKey);
+    if (prevOrd !== undefined) anchorOrd = prevOrd;
+  }
 
   const strictAnchor = (() => {
     const firstHiddenKey = pageOrderedForStart.find((k) => !revealedKeys.has(k));
@@ -2115,6 +2221,7 @@ async function navigateToPage(pageNum: number): Promise<void> {
   const wasListening = tilawa.isListening;
   const wasLockedMode = tilawa.mode === "memorization";
 
+  resetAnchorGuard(); // تنقّل يدوي: الموضع الجديد يحدده أول قفل
   renderPage(pageNum, false);
 
   if (wasListening && wasLockedMode) {
@@ -2602,6 +2709,7 @@ function bindEvents(): void {
   elBtnRevealAyah.addEventListener("click", () => revealCurrentAyah());
 
   elBtnResetPage.addEventListener("click", () => {
+    resetAnchorGuard();
     resetPageRevealState();
     renderWordStates();
     showToast("تمت إعادة إخفاء الصفحة");
