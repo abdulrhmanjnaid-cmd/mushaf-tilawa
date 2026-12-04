@@ -67,12 +67,6 @@
         </div>
       </header>
 
-      <div id="mode-switcher" class="mode-switcher" role="tablist" aria-label="أوضاع التطبيق">
-        <button id="btn-mode-recite" class="mode-tab-btn is-active" type="button" role="tab" aria-selected="true" data-app-mode="recite">تسميع</button>
-        <button id="btn-mode-listen" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-app-mode="listen">تلاوة</button>
-        <button id="btn-mode-test" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-app-mode="test">اختبار</button>
-      </div>
-
       <div id="test-active-bar" class="test-active-bar hidden" role="region" aria-label="شريط وضع الاختبار الذكي">
         <div class="test-bar-main">
           <div class="test-bar-top-row">
@@ -116,6 +110,7 @@
       <main id="mushaf-stage" class="mushaf-stage">
         <article id="mushaf-page" class="mushaf-page page-odd">
           <div class="mushaf-page-frame">
+            <div id="ayah-highlight-layer" class="ayah-highlight-layer" aria-hidden="true"></div>
             <div id="word-cursor-pill" class="word-cursor-pill" aria-hidden="true"></div>
             <div class="page-turn-sheen" aria-hidden="true"></div>
             <div id="mushaf-content" class="mushaf-content">
@@ -200,10 +195,38 @@
         <button id="btn-weak-summary-close" class="weak-summary-close-btn" type="button" aria-label="إغلاق">✕</button>
       </div>
 
-      <div id="listen-reciter-menu" class="listen-reciter-menu hidden" role="menu" aria-label="اختيار القارئ">
-        <button type="button" class="reciter-menu-item is-selected" role="menuitemradio" aria-checked="true" data-listen-reciter="Husary_64kbps">الشيخ محمود خليل الحصري</button>
-        <button type="button" class="reciter-menu-item" role="menuitemradio" aria-checked="false" data-listen-reciter="Minshawy_Murattal_128kbps">الشيخ محمد صديق المنشاوي</button>
-        <button type="button" class="reciter-menu-item" role="menuitemradio" aria-checked="false" data-listen-reciter="Alafasy_64kbps">الشيخ مشاري العفاسي</button>
+      <div id="mode-switch-menu" class="mode-switch-menu hidden" role="menu" aria-label="تبديل وضع التطبيق">
+        <div class="mode-menu-section-label">الوضع</div>
+        <button type="button" class="mode-menu-item is-selected" role="menuitemradio" aria-checked="true" data-app-mode="recite">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="2" width="6" height="12" rx="3" />
+            <path d="M5 10a7 7 0 0 0 14 0" />
+            <line x1="12" y1="17" x2="12" y2="21" />
+          </svg>
+          <span>وضع التسميع</span>
+        </button>
+        <button type="button" class="mode-menu-item" role="menuitemradio" aria-checked="false" data-app-mode="listen">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+          </svg>
+          <span>وضع التلاوة</span>
+        </button>
+        <button type="button" class="mode-menu-item" role="menuitemradio" aria-checked="false" data-app-mode="test">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+            <rect x="9" y="3" width="6" height="4" rx="1" />
+            <path d="M9 14l2 2 4-4" />
+          </svg>
+          <span>وضع الاختبار</span>
+        </button>
+        <div class="mode-menu-divider" aria-hidden="true"></div>
+        <div class="mode-menu-section-label">قارئ التلاوة</div>
+        <div class="mode-reciter-pills" id="mode-reciter-pills">
+          <button type="button" class="mode-reciter-pill is-selected" data-listen-reciter="Husary_64kbps">الحصري</button>
+          <button type="button" class="mode-reciter-pill" data-listen-reciter="Minshawy_Murattal_128kbps">المنشاوي</button>
+          <button type="button" class="mode-reciter-pill" data-listen-reciter="Alafasy_64kbps">العفاسي</button>
+        </div>
       </div>
 
       <nav class="bottom-dock" aria-label="أدوات المراجعة">
@@ -268,19 +291,17 @@
           </svg>
         </button>
 
-        <span id="dock-progress-pill" class="dock-progress-pill dock-recite-only" aria-live="polite">٠٪</span>
-
-        <button id="btn-dock-end-test" class="dock-action-btn dock-end-test-btn hidden" type="button" aria-label="إنهاء الاختبار" title="إنهاء الاختبار">
-          <span class="dock-action-label">إنهاء</span>
-        </button>
-
-        <button id="btn-listen-reciter" class="dock-action-btn dock-reciter-btn dock-listen-only hidden" type="button" aria-label="اختيار القارئ" aria-haspopup="menu" aria-expanded="false" title="تغيير القارئ">
+        <button id="btn-mode-switch" class="dock-action-btn dock-mode-switch-btn" type="button" aria-label="تبديل الوضع" aria-haspopup="menu" aria-expanded="false" title="تبديل بين التسميع والتلاوة والاختبار">
           <span class="dock-action-row">
-            <span id="listen-reciter-name" class="dock-action-label">الحصري</span>
+            <span id="mode-switch-label" class="dock-action-label">تسميع</span>
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M6 15l6-6 6 6" />
             </svg>
           </span>
+        </button>
+
+        <button id="btn-dock-end-test" class="dock-action-btn dock-end-test-btn hidden" type="button" aria-label="إنهاء الاختبار" title="إنهاء الاختبار">
+          <span class="dock-action-label">إنهاء</span>
         </button>
       </nav>
     </div>
