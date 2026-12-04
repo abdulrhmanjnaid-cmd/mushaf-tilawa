@@ -269,7 +269,22 @@ const elFocusFloatBar = $<HTMLDivElement>("focus-float-bar");
 const elBtnFocusMic = $<HTMLButtonElement>("btn-focus-mic");
 const elFocusMicRing = $<HTMLSpanElement>("focus-mic-ring");
 const elFocusMicWaveBars = Array.from(document.querySelectorAll<HTMLSpanElement>("#focus-mic-wave .wave-bar"));
-const elBtnFocusExit = $<HTMLButtonElement>("btn-focus-exit");
+const elFocusMicSvg = elBtnFocusMic.querySelector<SVGElement>(".focus-mic-svg")!;
+const elFocusPlaySvg = elBtnFocusMic.querySelector<SVGElement>(".focus-play-svg")!;
+const elFocusPauseSvg = elBtnFocusMic.querySelector<SVGElement>(".focus-pause-svg")!;
+
+const elModeSwitcher = $<HTMLDivElement>("mode-switcher");
+const elModeTabBtns = Array.from(elModeSwitcher.querySelectorAll<HTMLButtonElement>(".mode-tab-btn"));
+const elListenNavGroup = $<HTMLDivElement>("listen-nav-group");
+const elBtnListenPrev = $<HTMLButtonElement>("btn-listen-prev");
+const elBtnListenNext = $<HTMLButtonElement>("btn-listen-next");
+const elBtnListenPlay = $<HTMLButtonElement>("btn-listen-play");
+const elListenPlayIcon = $<SVGElement>("listen-play-icon");
+const elListenPauseIcon = $<SVGElement>("listen-pause-icon");
+const elBtnListenReciter = $<HTMLButtonElement>("btn-listen-reciter");
+const elListenReciterName = $<HTMLSpanElement>("listen-reciter-name");
+const elListenReciterMenu = $<HTMLDivElement>("listen-reciter-menu");
+const elDockProgressPill = $<HTMLSpanElement>("dock-progress-pill");
 
 const modalCloseTimers = new WeakMap<HTMLElement, number>();
 const modalPrevFocus = new WeakMap<HTMLElement, HTMLElement>();
@@ -344,7 +359,6 @@ const elHintDots = Array.from(document.querySelectorAll<HTMLSpanElement>("#hint-
 const elBtnMic = $<HTMLButtonElement>("btn-mic");
 const elMicRing = $<HTMLSpanElement>("mic-ring");
 const elBtnDockEndTest = $<HTMLButtonElement>("btn-dock-end-test");
-const elBtnMenuTest = $<HTMLButtonElement>("btn-menu-test");
 const elBtnToggleMode = $<HTMLButtonElement>("btn-toggle-mode");
 const elModeIcon = $<HTMLSpanElement>("mode-icon");
 
@@ -473,6 +487,21 @@ let suppressNextStageClick = false;
 let ayahAudio: HTMLAudioElement | null = null;
 let ayahRepeatTarget = 1;
 let ayahRepeatPlayed = 0;
+
+type AppMode = "recite" | "listen" | "test";
+let appMode: AppMode = "recite";
+let savedHideModeBeforeListen: HideMode | null = null;
+let listenAudio: HTMLAudioElement | null = null;
+let listenPreloadAudio: HTMLAudioElement | null = null;
+let listenPlaying = false;
+let listenAyahIndex = 0;
+let autoAdvancingListen = false;
+
+const RECITER_SHORT_LABELS: Record<ReciterId, string> = {
+  Husary_64kbps: "الحصري",
+  Minshawy_Murattal_128kbps: "المنشاوي",
+  Alafasy_64kbps: "العفاسي",
+};
 
 // Smart Test & Session State
 interface SmartTestSpot {
@@ -620,7 +649,7 @@ function setFocusMode(enabled: boolean): void {
   elAppShell.classList.add("focus-transitioning");
   elAppShell.classList.toggle("focus-mode", enabled);
   elFocusFloatBar.setAttribute("aria-hidden", enabled ? "false" : "true");
-  elBtnFocusMic.classList.toggle("recording", tilawa.isListening);
+  updateListenControlsUi();
 
   if (focusCursorRaf !== null) cancelAnimationFrame(focusCursorRaf);
   const syncCursorFrame = () => {
@@ -870,6 +899,272 @@ function buildEveryAyahUrl(reciter: ReciterId, surah: number, ayah: number): str
   const sss = String(surah).padStart(3, "0");
   const aaa = String(ayah).padStart(3, "0");
   return `https://everyayah.com/data/${reciter}/${sss}${aaa}.mp3`;
+}
+
+function closeListenReciterMenu(): void {
+  elListenReciterMenu.classList.add("hidden");
+  elBtnListenReciter.setAttribute("aria-expanded", "false");
+}
+
+function syncListenReciterUi(): void {
+  elListenReciterName.textContent = RECITER_SHORT_LABELS[settings.reciter];
+  elListenReciterMenu.querySelectorAll<HTMLButtonElement>(".reciter-menu-item").forEach((btn) => {
+    const active = btn.dataset.listenReciter === settings.reciter;
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
+  });
+}
+
+function clearListenAyahHighlight(): void {
+  elMushafContent.querySelectorAll<HTMLElement>(".ayah-listening-word").forEach((el) => {
+    el.classList.remove("ayah-listening-word");
+  });
+}
+
+function highlightListenAyah(surah: number, ayah: number): void {
+  clearListenAyahHighlight();
+  elMushafContent
+    .querySelectorAll<HTMLElement>(`.word-token[data-surah="${surah}"][data-ayah="${ayah}"]`)
+    .forEach((el) => el.classList.add("ayah-listening-word"));
+}
+
+function updateListenControlsUi(): void {
+  const isListen = appMode === "listen";
+  elBtnListenPlay.classList.toggle("recording", listenPlaying);
+  elListenPlayIcon.classList.toggle("hidden", listenPlaying);
+  elListenPauseIcon.classList.toggle("hidden", !listenPlaying);
+  elBtnListenPlay.setAttribute("aria-label", listenPlaying ? "إيقاف التلاوة مؤقتاً" : "تشغيل التلاوة");
+
+  // Sync focus floating button appearance for Listen vs Recite/Test
+  elFocusMicSvg.classList.toggle("hidden", isListen);
+  elFocusPlaySvg.classList.toggle("hidden", !isListen || listenPlaying);
+  elFocusPauseSvg.classList.toggle("hidden", !isListen || !listenPlaying);
+  if (isListen) {
+    elBtnFocusMic.classList.toggle("recording", listenPlaying);
+    elBtnFocusMic.setAttribute("aria-label", listenPlaying ? "إيقاف التلاوة مؤقتاً" : "تشغيل التلاوة");
+  } else {
+    elBtnFocusMic.classList.toggle("recording", tilawa.isListening);
+    elBtnFocusMic.setAttribute("aria-label", "بدء أو إيقاف التلاوة");
+  }
+}
+
+function stopContinuousListen(clearHighlight = true): void {
+  if (listenAudio) {
+    listenAudio.onended = null;
+    listenAudio.onerror = null;
+    listenAudio.onplaying = null;
+    listenAudio.pause();
+    listenAudio.src = "";
+    listenAudio = null;
+  }
+  if (listenPreloadAudio) {
+    listenPreloadAudio.src = "";
+    listenPreloadAudio = null;
+  }
+  listenPlaying = false;
+  if (clearHighlight) clearListenAyahHighlight();
+  updateListenControlsUi();
+  if (appMode === "listen") {
+    setStatus("جاهز للاستماع", "");
+  }
+}
+
+async function playListenAyahAt(index: number): Promise<void> {
+  if (!currentPage || currentPage.ayahs.length === 0) return;
+  const clamped = Math.max(0, Math.min(currentPage.ayahs.length - 1, index));
+  listenAyahIndex = clamped;
+  const ay = currentPage.ayahs[clamped];
+
+  stopAyahAudio();
+  if (tilawa.isListening) {
+    await stopListening(true);
+  }
+  if (listenAudio) {
+    listenAudio.onended = null;
+    listenAudio.onerror = null;
+    listenAudio.onplaying = null;
+    listenAudio.pause();
+    listenAudio.src = "";
+    listenAudio = null;
+  }
+
+  const url = buildEveryAyahUrl(settings.reciter, ay.surah, ay.ayah);
+  const audio = new Audio(url);
+  listenAudio = audio;
+  listenPlaying = true;
+  highlightListenAyah(ay.surah, ay.ayah);
+  updateListenControlsUi();
+  setStatus(`جاري التحميل: ${RECITER_SHORT_LABELS[settings.reciter]} · آية ${toArabicDigits(ay.ayah)}`, "listening");
+
+  // Preload next ayah for gapless transitions
+  const nextAy = currentPage.ayahs[clamped + 1];
+  if (nextAy) {
+    listenPreloadAudio = new Audio(buildEveryAyahUrl(settings.reciter, nextAy.surah, nextAy.ayah));
+    listenPreloadAudio.preload = "auto";
+  } else {
+    listenPreloadAudio = null;
+  }
+
+  audio.onplaying = () => {
+    if (listenAudio !== audio) return;
+    setStatus(`${RECITER_SHORT_LABELS[settings.reciter]} · آية ${toArabicDigits(ay.ayah)}`, "listening");
+  };
+
+  audio.onended = () => {
+    if (listenAudio !== audio || !currentPage) return;
+    if (clamped + 1 < currentPage.ayahs.length) {
+      void playListenAyahAt(clamped + 1);
+    } else if (currentPage.pageNumber < 604) {
+      autoAdvancingListen = true;
+      void navigateToPage(currentPage.pageNumber + 1).then(() => {
+        autoAdvancingListen = false;
+        if (appMode === "listen") {
+          void playListenAyahAt(0);
+        }
+      });
+    } else {
+      stopContinuousListen(true);
+      showToast("تم إتمام تلاوة المصحف الشريف");
+    }
+  };
+
+  audio.onerror = () => {
+    if (listenAudio !== audio) return;
+    stopContinuousListen(true);
+    showToast("تعذّر تشغيل التلاوة — تأكد من الاتصال بالإنترنت.", true);
+  };
+
+  try {
+    await audio.play();
+  } catch {
+    if (listenAudio === audio) {
+      stopContinuousListen(true);
+      showToast("تعذّر تشغيل التلاوة — تأكد من الاتصال بالإنترنت.", true);
+    }
+  }
+}
+
+async function toggleContinuousListen(): Promise<void> {
+  if (!currentPage || currentPage.ayahs.length === 0) return;
+  if (listenAudio && listenPlaying) {
+    listenAudio.pause();
+    listenPlaying = false;
+    updateListenControlsUi();
+    setStatus("تلاوة متوقفة مؤقتاً", "");
+    return;
+  }
+  if (listenAudio && !listenPlaying) {
+    try {
+      await listenAudio.play();
+      listenPlaying = true;
+      updateListenControlsUi();
+      const ay = currentPage.ayahs[listenAyahIndex];
+      if (ay) setStatus(`${RECITER_SHORT_LABELS[settings.reciter]} · آية ${toArabicDigits(ay.ayah)}`, "listening");
+      return;
+    } catch {
+      // Fallback to fresh load below
+    }
+  }
+  await playListenAyahAt(listenAyahIndex);
+}
+
+function stepListenAyah(delta: number): void {
+  if (!currentPage || currentPage.ayahs.length === 0) return;
+  const target = listenAyahIndex + delta;
+  if (target < 0) {
+    if (currentPage.pageNumber > 1) {
+      autoAdvancingListen = true;
+      void navigateToPage(currentPage.pageNumber - 1).then(() => {
+        autoAdvancingListen = false;
+        if (appMode === "listen" && currentPage) {
+          void playListenAyahAt(Math.max(0, currentPage.ayahs.length - 1));
+        }
+      });
+    }
+    return;
+  }
+  if (target >= currentPage.ayahs.length) {
+    if (currentPage.pageNumber < 604) {
+      autoAdvancingListen = true;
+      void navigateToPage(currentPage.pageNumber + 1).then(() => {
+        autoAdvancingListen = false;
+        if (appMode === "listen") {
+          void playListenAyahAt(0);
+        }
+      });
+    }
+    return;
+  }
+  void playListenAyahAt(target);
+}
+
+function updateAppModeUi(): void {
+  const isListen = appMode === "listen";
+  const inTest = Boolean(smartTest);
+
+  elAppShell.dataset.appMode = appMode;
+  elModeTabBtns.forEach((btn) => {
+    const active = btn.dataset.appMode === appMode;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+
+  // Toggle dock controls cleanly between Listen vs Recite/Test
+  elBtnHint.classList.toggle("hidden", isListen);
+  elBtnMic.classList.toggle("hidden", isListen);
+  elDockProgressPill.classList.toggle("hidden", isListen || inTest);
+  elBtnDockEndTest.classList.toggle("hidden", isListen || !inTest);
+
+  elListenNavGroup.classList.toggle("hidden", !isListen);
+  elBtnListenPlay.classList.toggle("hidden", !isListen);
+  elBtnListenReciter.classList.toggle("hidden", !isListen);
+
+  // Eye toggle disabled during Test Mode or Listen Mode
+  const lockEye = inTest || isListen;
+  elBtnToggleMode.disabled = lockEye;
+  elBtnToggleMode.setAttribute("aria-disabled", lockEye ? "true" : "false");
+
+  syncListenReciterUi();
+  updateListenControlsUi();
+}
+
+function setAppMode(nextMode: AppMode): void {
+  if (nextMode === appMode) {
+    updateAppModeUi();
+    return;
+  }
+
+  const prevMode = appMode;
+  if (prevMode === "listen") {
+    stopContinuousListen(true);
+    closeListenReciterMenu();
+    if (savedHideModeBeforeListen !== null) {
+      const restore = savedHideModeBeforeListen;
+      savedHideModeBeforeListen = null;
+      applyHideMode(restore, true);
+    }
+  }
+
+  appMode = nextMode;
+
+  if (nextMode === "listen") {
+    if (tilawa.isListening) {
+      void stopListening(true);
+    }
+    if (settings.hideMode !== "none") {
+      savedHideModeBeforeListen = settings.hideMode;
+      applyHideMode("none", true);
+    }
+    listenAyahIndex = 0;
+    setStatus("جاهز للاستماع", "");
+  } else {
+    closeListenReciterMenu();
+    if (!tilawa.isListening) {
+      setStatus("جاهز", "");
+    }
+  }
+
+  updateAppModeUi();
 }
 
 async function toggleAyahAudio(): Promise<void> {
@@ -1524,8 +1819,8 @@ function updateTestChrome(): void {
 
   if (!smartTest) {
     elTestActiveBar.classList.add("hidden");
-    elBtnMenuTest.classList.remove("hidden");
-    elBtnDockEndTest.classList.add("hidden");
+    if (appMode === "test") appMode = "recite";
+    updateAppModeUi();
     return;
   }
 
@@ -1562,8 +1857,8 @@ function updateTestChrome(): void {
     smartTest.currentIndex >= totalSpots - 1 ? "إنهاء" : "تخطّي";
 
   elTestActiveBar.classList.remove("hidden");
-  elBtnMenuTest.classList.add("hidden");
-  elBtnDockEndTest.classList.remove("hidden");
+  appMode = "test";
+  updateAppModeUi();
 }
 
 function getOrderedWordKeysOnPage(): string[] {
@@ -1602,6 +1897,7 @@ function updateProgressAndBadges(): void {
   const pct = total ? Math.round((revealed / total) * 100) : 0;
   const fill = document.getElementById("progress-fill");
   if (fill) fill.style.width = `${pct}%`;
+  elDockProgressPill.textContent = `${toArabicDigits(pct)}٪`;
 
   const isReviewed = settings.reviewedPages.includes(currentPage.pageNumber);
   elBtnReviewed.classList.toggle("reviewed-active", isReviewed);
@@ -1727,15 +2023,7 @@ function createWordElement(
 
   span.addEventListener("click", (e) => {
     if (suppressNextWordClick) return;
-    if (!revealedKeys.has(key)) {
-      e.stopPropagation();
-      if (hintLevel > 0) resetHintCounter();
-      revealedKeys.add(key);
-      activeWordKey = key;
-      renderWordStates();
-      return;
-    }
-    if (settings.showMistakes && progress.weakSpots[key]) {
+    if (revealedKeys.has(key) && settings.showMistakes && progress.weakSpots[key]) {
       e.stopPropagation();
       openWeakWordPopover(span, key);
     }
@@ -2911,6 +3199,10 @@ async function navigateToPage(pageNum: number): Promise<void> {
   const wasListening = tilawa.isListening;
   const wasLockedMode = tilawa.mode === "memorization";
 
+  if (appMode === "listen" && !autoAdvancingListen) {
+    stopContinuousListen(true);
+    listenAyahIndex = 0;
+  }
   resetAnchorGuard(); // تنقّل يدوي: الموضع الجديد يحدده أول قفل
   renderPage(pageNum, false);
 
@@ -3505,11 +3797,49 @@ function bindEvents(): void {
     void toggleListening();
   });
 
-  elBtnFocusExit.addEventListener("click", () => {
-    setFocusMode(false);
-  });
   elBtnFocusMic.addEventListener("click", () => {
-    void toggleListening();
+    if (appMode === "listen") {
+      void toggleContinuousListen();
+    } else {
+      void toggleListening();
+    }
+  });
+
+  // ===== أزرار مشغّل وضع التلاوة (الاستماع المستمر) =====
+  elBtnListenPlay.addEventListener("click", () => {
+    closeListenReciterMenu();
+    void toggleContinuousListen();
+  });
+  elBtnListenPrev.addEventListener("click", () => {
+    closeListenReciterMenu();
+    stepListenAyah(-1);
+  });
+  elBtnListenNext.addEventListener("click", () => {
+    closeListenReciterMenu();
+    stepListenAyah(1);
+  });
+  elBtnListenReciter.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const willOpen = elListenReciterMenu.classList.contains("hidden");
+    elListenReciterMenu.classList.toggle("hidden", !willOpen);
+    elBtnListenReciter.setAttribute("aria-expanded", willOpen ? "true" : "false");
+  });
+  elListenReciterMenu.querySelectorAll<HTMLButtonElement>(".reciter-menu-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const rec = btn.dataset.listenReciter;
+      if (!isValidReciter(rec)) return;
+      settings.reciter = rec;
+      saveSettings(settings);
+      syncListenReciterUi();
+      syncListenReciterUi();
+      document
+        .querySelectorAll<HTMLButtonElement>("#ayah-reciter-selector .seg-btn")
+        .forEach((b) => b.classList.toggle("active", b.dataset.reciter === rec));
+      closeListenReciterMenu();
+      if (listenPlaying) {
+        void playListenAyahAt(listenAyahIndex);
+      }
+    });
   });
   window.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
@@ -3587,13 +3917,16 @@ function bindEvents(): void {
 
   document.addEventListener("click", (e) => {
     const target = e.target as HTMLElement | null;
+    if (!elListenReciterMenu.classList.contains("hidden") && !target?.closest("#listen-reciter-menu") && !target?.closest("#btn-listen-reciter")) {
+      closeListenReciterMenu();
+    }
     if (!elWeakWordPopover.classList.contains("hidden") && !target?.closest("#weak-word-popover") && !target?.closest(".weak-spot-word")) {
       closeWeakWordPopover();
     }
   });
 
   elBtnToggleMode.addEventListener("click", () => {
-    if (testRange) return;
+    if (testRange || appMode === "listen") return;
     const next: HideMode = settings.hideMode === "none" ? "all" : "none";
     applyHideMode(next, true);
   });
@@ -3885,7 +4218,7 @@ function bindEvents(): void {
     selectedTestSurahFilter = null;
   });
 
-  elBtnMenuTest.addEventListener("click", () => {
+  const openTestModal = () => {
     if (smartTest) {
       elTestFrom.value = String(smartTest.from);
       elTestTo.value = String(smartTest.to);
@@ -3905,6 +4238,25 @@ function bindEvents(): void {
       : "اختر سورة أو جزءاً أو نطاق صفحات، ثم حدد عدد المواضع والآيات المطلوبة لكل موضع.";
     elTestStop.classList.toggle("hidden", !smartTest);
     openModal(elModalTest);
+  };
+
+  elModeTabBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetMode = btn.dataset.appMode as AppMode | undefined;
+      if (!targetMode) return;
+      if (targetMode === "test") {
+        if (appMode === "listen") {
+          stopContinuousListen(true);
+          closeListenReciterMenu();
+        }
+        openTestModal();
+        return;
+      }
+      if (smartTest) {
+        finishActiveTestCallback?.();
+      }
+      setAppMode(targetMode);
+    });
   });
 
   $<HTMLButtonElement>("close-test").addEventListener("click", closeTest);
@@ -3991,6 +4343,14 @@ function bindEvents(): void {
       isTest: true,
     };
 
+    if (appMode === "listen") {
+      stopContinuousListen(true);
+      closeListenReciterMenu();
+      if (savedHideModeBeforeListen !== null) {
+        savedHideModeBeforeListen = null;
+      }
+    }
+    appMode = "test";
     closeTest();
     presentSmartTestSpot(0);
   });
@@ -4246,6 +4606,7 @@ function bindEvents(): void {
       return;
     }
     if (suppressNextWordClick || suppressNextStageClick) return;
+    if (!elListenReciterMenu.classList.contains("hidden")) return;
     if (!elWeakWordPopover.classList.contains("hidden")) return;
     if (target?.closest("#footer-page-num, #page-scrubber, .ayah-number, button, a, input")) return;
     setFocusMode(!isFocusMode);
@@ -4302,6 +4663,7 @@ async function init(): Promise<void> {
   applyHideMode(settings.hideMode, false);
   updateWeakBadges();
   bindEvents();
+  updateAppModeUi();
   setupInstallPrompt();
   registerServiceWorker();
 
