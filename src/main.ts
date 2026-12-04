@@ -261,6 +261,7 @@ const elToast = $<HTMLDivElement>("toast");
 const elMushafStage = $<HTMLElement>("mushaf-stage");
 const elMushafPage = $<HTMLElement>("mushaf-page");
 const elPageFrame = document.querySelector<HTMLDivElement>(".mushaf-page-frame")!;
+const elAyahHighlightLayer = $<HTMLDivElement>("ayah-highlight-layer");
 const elWordCursorPill = $<HTMLDivElement>("word-cursor-pill");
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
 
@@ -273,18 +274,17 @@ const elFocusMicSvg = elBtnFocusMic.querySelector<SVGElement>(".focus-mic-svg")!
 const elFocusPlaySvg = elBtnFocusMic.querySelector<SVGElement>(".focus-play-svg")!;
 const elFocusPauseSvg = elBtnFocusMic.querySelector<SVGElement>(".focus-pause-svg")!;
 
-const elModeSwitcher = $<HTMLDivElement>("mode-switcher");
-const elModeTabBtns = Array.from(elModeSwitcher.querySelectorAll<HTMLButtonElement>(".mode-tab-btn"));
+const elBtnModeSwitch = $<HTMLButtonElement>("btn-mode-switch");
+const elModeSwitchLabel = $<HTMLSpanElement>("mode-switch-label");
+const elModeSwitchMenu = $<HTMLDivElement>("mode-switch-menu");
+const elModeMenuItems = Array.from(elModeSwitchMenu.querySelectorAll<HTMLButtonElement>(".mode-menu-item"));
+const elModeReciterPills = Array.from(elModeSwitchMenu.querySelectorAll<HTMLButtonElement>(".mode-reciter-pill"));
 const elListenNavGroup = $<HTMLDivElement>("listen-nav-group");
 const elBtnListenPrev = $<HTMLButtonElement>("btn-listen-prev");
 const elBtnListenNext = $<HTMLButtonElement>("btn-listen-next");
 const elBtnListenPlay = $<HTMLButtonElement>("btn-listen-play");
 const elListenPlayIcon = elBtnListenPlay.querySelector<SVGElement>("#listen-play-icon")!;
 const elListenPauseIcon = elBtnListenPlay.querySelector<SVGElement>("#listen-pause-icon")!;
-const elBtnListenReciter = $<HTMLButtonElement>("btn-listen-reciter");
-const elListenReciterName = $<HTMLSpanElement>("listen-reciter-name");
-const elListenReciterMenu = $<HTMLDivElement>("listen-reciter-menu");
-const elDockProgressPill = $<HTMLSpanElement>("dock-progress-pill");
 
 const modalCloseTimers = new WeakMap<HTMLElement, number>();
 const modalPrevFocus = new WeakMap<HTMLElement, HTMLElement>();
@@ -496,6 +496,7 @@ let listenPreloadAudio: HTMLAudioElement | null = null;
 let listenPlaying = false;
 let listenAyahIndex = 0;
 let autoAdvancingListen = false;
+let listenHighlightRef: { surah: number; ayah: number } | null = null;
 
 const RECITER_SHORT_LABELS: Record<ReciterId, string> = {
   Husary_64kbps: "الحصري",
@@ -654,6 +655,7 @@ function setFocusMode(enabled: boolean): void {
   if (focusCursorRaf !== null) cancelAnimationFrame(focusCursorRaf);
   const syncCursorFrame = () => {
     updateWordCursorPill(true);
+    updateListenHighlightBands(true);
     if (suppressResizeFit) {
       focusCursorRaf = requestAnimationFrame(syncCursorFrame);
     } else {
@@ -901,31 +903,132 @@ function buildEveryAyahUrl(reciter: ReciterId, surah: number, ayah: number): str
   return `https://everyayah.com/data/${reciter}/${sss}${aaa}.mp3`;
 }
 
-function closeListenReciterMenu(): void {
-  elListenReciterMenu.classList.add("hidden");
-  elBtnListenReciter.setAttribute("aria-expanded", "false");
+function closeModeSwitchMenu(): void {
+  elModeSwitchMenu.classList.add("hidden");
+  elBtnModeSwitch.setAttribute("aria-expanded", "false");
 }
 
 function syncListenReciterUi(): void {
-  elListenReciterName.textContent = RECITER_SHORT_LABELS[settings.reciter];
-  elListenReciterMenu.querySelectorAll<HTMLButtonElement>(".reciter-menu-item").forEach((btn) => {
+  elModeReciterPills.forEach((btn) => {
     const active = btn.dataset.listenReciter === settings.reciter;
     btn.classList.toggle("is-selected", active);
-    btn.setAttribute("aria-checked", active ? "true" : "false");
   });
+}
+
+function updateListenHighlightBands(instant: boolean): void {
+  const existingBands = Array.from(elAyahHighlightLayer.querySelectorAll<HTMLDivElement>(".ayah-highlight-band"));
+  if (!listenHighlightRef || pendingPageFit) {
+    existingBands.forEach((b) => b.classList.remove("is-visible"));
+    return;
+  }
+
+  const { surah, ayah } = listenHighlightRef;
+  const wordEls = Array.from(
+    elMushafContent.querySelectorAll<HTMLElement>(`.word-token[data-surah="${surah}"][data-ayah="${ayah}"]`)
+  );
+  if (wordEls.length === 0) {
+    existingBands.forEach((b) => b.classList.remove("is-visible"));
+    return;
+  }
+
+  // Group elements by visual line so each line renders ONE continuous seamless block
+  const lineGroups = new Map<string | HTMLElement, HTMLElement[]>();
+  for (const el of wordEls) {
+    const lineRow = el.closest<HTMLElement>(".mushaf-line");
+    if (lineRow) {
+      let arr = lineGroups.get(lineRow);
+      if (!arr) {
+        arr = [];
+        lineGroups.set(lineRow, arr);
+      }
+      arr.push(el);
+    } else {
+      const box = getOffsetWithinFrame(el, elPageFrame);
+      if (!box) continue;
+      const bucket = `y_${Math.round(box.y / 14)}`;
+      let arr = lineGroups.get(bucket);
+      if (!arr) {
+        arr = [];
+        lineGroups.set(bucket, arr);
+      }
+      arr.push(el);
+    }
+  }
+
+  // Include trailing ayah-number badge if it sits on the same line right after the last word
+  const lastWord = wordEls[wordEls.length - 1];
+  const nextSib = lastWord?.nextElementSibling as HTMLElement | null;
+  if (nextSib && nextSib.classList.contains("ayah-number")) {
+    const lineRow = nextSib.closest<HTMLElement>(".mushaf-line");
+    if (lineRow && lineGroups.has(lineRow)) {
+      lineGroups.get(lineRow)!.push(nextSib);
+    }
+  }
+
+  const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+  for (const group of lineGroups.values()) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const el of group) {
+      const box = getOffsetWithinFrame(el, elPageFrame);
+      if (!box || box.w <= 0 || box.h <= 0) continue;
+      if (box.x < minX) minX = box.x;
+      if (box.x + box.w > maxX) maxX = box.x + box.w;
+      if (box.y < minY) minY = box.y;
+      if (box.y + box.h > maxY) maxY = box.y + box.h;
+    }
+    if (minX < maxX && minY < maxY) {
+      const padX = 5;
+      const padY = 1;
+      rects.push({
+        x: Math.max(2, minX - padX),
+        y: minY - padY,
+        w: maxX - minX + padX * 2,
+        h: maxY - minY + padY * 2,
+      });
+    }
+  }
+
+  while (existingBands.length < rects.length) {
+    const band = document.createElement("div");
+    band.className = "ayah-highlight-band";
+    elAyahHighlightLayer.appendChild(band);
+    existingBands.push(band);
+  }
+
+  rects.forEach((r, idx) => {
+    const band = existingBands[idx];
+    const wasVisible = band.classList.contains("is-visible");
+    if (instant || !wasVisible) {
+      band.classList.add("is-instant");
+    } else {
+      band.classList.remove("is-instant");
+    }
+    band.style.width = `${r.w.toFixed(1)}px`;
+    band.style.height = `${r.h.toFixed(1)}px`;
+    band.style.transform = `translate3d(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px, 0)`;
+    if (!wasVisible) {
+      void band.offsetWidth;
+      band.classList.remove("is-instant");
+    }
+    band.classList.add("is-visible");
+  });
+
+  for (let i = rects.length; i < existingBands.length; i++) {
+    existingBands[i].classList.remove("is-visible");
+  }
 }
 
 function clearListenAyahHighlight(): void {
-  elMushafContent.querySelectorAll<HTMLElement>(".ayah-listening-word").forEach((el) => {
-    el.classList.remove("ayah-listening-word");
-  });
+  listenHighlightRef = null;
+  updateListenHighlightBands(false);
 }
 
 function highlightListenAyah(surah: number, ayah: number): void {
-  clearListenAyahHighlight();
-  elMushafContent
-    .querySelectorAll<HTMLElement>(`.word-token[data-surah="${surah}"][data-ayah="${ayah}"]`)
-    .forEach((el) => el.classList.add("ayah-listening-word"));
+  listenHighlightRef = { surah, ayah };
+  updateListenHighlightBands(false);
 }
 
 function updateListenControlsUi(): void {
@@ -1103,21 +1206,21 @@ function updateAppModeUi(): void {
   const inTest = Boolean(smartTest);
 
   elAppShell.dataset.appMode = appMode;
-  elModeTabBtns.forEach((btn) => {
+  elModeSwitchLabel.textContent = isListen ? "تلاوة" : inTest ? "اختبار" : "تسميع";
+  elModeMenuItems.forEach((btn) => {
     const active = btn.dataset.appMode === appMode;
-    btn.classList.toggle("is-active", active);
-    btn.setAttribute("aria-selected", active ? "true" : "false");
+    btn.classList.toggle("is-selected", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
   });
 
   // Toggle dock controls cleanly between Listen vs Recite/Test
   elBtnHint.classList.toggle("hidden", isListen);
   elBtnMic.classList.toggle("hidden", isListen);
-  elDockProgressPill.classList.toggle("hidden", isListen || inTest);
-  elBtnDockEndTest.classList.toggle("hidden", isListen || !inTest);
+  elBtnModeSwitch.classList.toggle("hidden", inTest);
+  elBtnDockEndTest.classList.toggle("hidden", !inTest);
 
   elListenNavGroup.classList.toggle("hidden", !isListen);
   elBtnListenPlay.classList.toggle("hidden", !isListen);
-  elBtnListenReciter.classList.toggle("hidden", !isListen);
 
   // Eye toggle disabled during Test Mode or Listen Mode
   const lockEye = inTest || isListen;
@@ -1137,7 +1240,6 @@ function setAppMode(nextMode: AppMode): void {
   const prevMode = appMode;
   if (prevMode === "listen") {
     stopContinuousListen(true);
-    closeListenReciterMenu();
     if (savedHideModeBeforeListen !== null) {
       const restore = savedHideModeBeforeListen;
       savedHideModeBeforeListen = null;
@@ -1146,6 +1248,7 @@ function setAppMode(nextMode: AppMode): void {
   }
 
   appMode = nextMode;
+  closeModeSwitchMenu();
 
   if (nextMode === "listen") {
     if (tilawa.isListening) {
@@ -1158,7 +1261,6 @@ function setAppMode(nextMode: AppMode): void {
     listenAyahIndex = 0;
     setStatus("جاهز للاستماع", "");
   } else {
-    closeListenReciterMenu();
     if (!tilawa.isListening) {
       setStatus("جاهز", "");
     }
@@ -1897,7 +1999,6 @@ function updateProgressAndBadges(): void {
   const pct = total ? Math.round((revealed / total) * 100) : 0;
   const fill = document.getElementById("progress-fill");
   if (fill) fill.style.width = `${pct}%`;
-  elDockProgressPill.textContent = `${toArabicDigits(pct)}٪`;
 
   const isReviewed = settings.reviewedPages.includes(currentPage.pageNumber);
   elBtnReviewed.classList.toggle("reviewed-active", isReviewed);
@@ -2206,6 +2307,7 @@ function fitMushafToScreen(): void {
     document.documentElement.style.setProperty("--mushaf-font-size", `${settings.fontSize}px`);
     positionWaqfMarks();
     updateWordCursorPill(true);
+    updateListenHighlightBands(true);
     return;
   }
   const grid = elMushafContent.querySelector<HTMLElement>(".mushaf-lines-grid");
@@ -2284,6 +2386,7 @@ function fitMushafToScreen(): void {
   positionWaqfMarks();
   pendingPageFit = false;
   updateWordCursorPill(true);
+  updateListenHighlightBands(true);
 }
 
 function renderPage(pageNum: number, preserveRevealState = false): void {
@@ -3805,39 +3908,40 @@ function bindEvents(): void {
     }
   });
 
-  // ===== أزرار مشغّل وضع التلاوة (الاستماع المستمر) =====
+  // ===== أزرار مشغّل وضع التلاوة وقائمة تبديل الأوضاع في الشريط السفلي =====
   elBtnListenPlay.addEventListener("click", () => {
-    closeListenReciterMenu();
+    closeModeSwitchMenu();
     void toggleContinuousListen();
   });
   elBtnListenPrev.addEventListener("click", () => {
-    closeListenReciterMenu();
+    closeModeSwitchMenu();
     stepListenAyah(-1);
   });
   elBtnListenNext.addEventListener("click", () => {
-    closeListenReciterMenu();
+    closeModeSwitchMenu();
     stepListenAyah(1);
   });
-  elBtnListenReciter.addEventListener("click", (e) => {
+  elBtnModeSwitch.addEventListener("click", (e) => {
     e.stopPropagation();
-    const willOpen = elListenReciterMenu.classList.contains("hidden");
-    elListenReciterMenu.classList.toggle("hidden", !willOpen);
-    elBtnListenReciter.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    const willOpen = elModeSwitchMenu.classList.contains("hidden");
+    elModeSwitchMenu.classList.toggle("hidden", !willOpen);
+    elBtnModeSwitch.setAttribute("aria-expanded", willOpen ? "true" : "false");
   });
-  elListenReciterMenu.querySelectorAll<HTMLButtonElement>(".reciter-menu-item").forEach((btn) => {
+  elModeReciterPills.forEach((btn) => {
     btn.addEventListener("click", () => {
       const rec = btn.dataset.listenReciter;
       if (!isValidReciter(rec)) return;
       settings.reciter = rec;
       saveSettings(settings);
       syncListenReciterUi();
-      syncListenReciterUi();
       document
         .querySelectorAll<HTMLButtonElement>("#ayah-reciter-selector .seg-btn")
         .forEach((b) => b.classList.toggle("active", b.dataset.reciter === rec));
-      closeListenReciterMenu();
-      if (listenPlaying) {
+      closeModeSwitchMenu();
+      if (appMode === "listen" && listenPlaying) {
         void playListenAyahAt(listenAyahIndex);
+      } else {
+        showToast(`تم اختيار القارئ: ${RECITER_SHORT_LABELS[rec]}`);
       }
     });
   });
@@ -3917,8 +4021,8 @@ function bindEvents(): void {
 
   document.addEventListener("click", (e) => {
     const target = e.target as HTMLElement | null;
-    if (!elListenReciterMenu.classList.contains("hidden") && !target?.closest("#listen-reciter-menu") && !target?.closest("#btn-listen-reciter")) {
-      closeListenReciterMenu();
+    if (!elModeSwitchMenu.classList.contains("hidden") && !target?.closest("#mode-switch-menu") && !target?.closest("#btn-mode-switch")) {
+      closeModeSwitchMenu();
     }
     if (!elWeakWordPopover.classList.contains("hidden") && !target?.closest("#weak-word-popover") && !target?.closest(".weak-spot-word")) {
       closeWeakWordPopover();
@@ -4240,14 +4344,14 @@ function bindEvents(): void {
     openModal(elModalTest);
   };
 
-  elModeTabBtns.forEach((btn) => {
+  elModeMenuItems.forEach((btn) => {
     btn.addEventListener("click", () => {
       const targetMode = btn.dataset.appMode as AppMode | undefined;
       if (!targetMode) return;
+      closeModeSwitchMenu();
       if (targetMode === "test") {
         if (appMode === "listen") {
           stopContinuousListen(true);
-          closeListenReciterMenu();
         }
         openTestModal();
         return;
@@ -4345,7 +4449,7 @@ function bindEvents(): void {
 
     if (appMode === "listen") {
       stopContinuousListen(true);
-      closeListenReciterMenu();
+      closeModeSwitchMenu();
       if (savedHideModeBeforeListen !== null) {
         savedHideModeBeforeListen = null;
       }
@@ -4606,7 +4710,7 @@ function bindEvents(): void {
       return;
     }
     if (suppressNextWordClick || suppressNextStageClick) return;
-    if (!elListenReciterMenu.classList.contains("hidden")) return;
+    if (!elModeSwitchMenu.classList.contains("hidden")) return;
     if (!elWeakWordPopover.classList.contains("hidden")) return;
     if (target?.closest("#footer-page-num, #page-scrubber, .ayah-number, button, a, input")) return;
     setFocusMode(!isFocusMode);
