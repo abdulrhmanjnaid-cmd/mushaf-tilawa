@@ -329,9 +329,14 @@ function closeModal(modal: HTMLElement): void {
 
 let activePageGhost: HTMLElement | null = null;
 let activePageGhostTimer: number | null = null;
+let activePageTurnRaf: number | null = null;
 let pendingSwipeStartPx = 0;
 
 function clearPageTurnGhost(): void {
+  if (activePageTurnRaf !== null) {
+    cancelAnimationFrame(activePageTurnRaf);
+    activePageTurnRaf = null;
+  }
   if (activePageGhostTimer !== null) {
     window.clearTimeout(activePageGhostTimer);
     activePageGhostTimer = null;
@@ -347,25 +352,27 @@ function clearPageTurnGhost(): void {
     "turn-leaf-prev",
     "turn-fade"
   );
+  elMushafPage.style.removeProperty("--ghost-start-x");
 }
 
-function startMushafPageTransition(
+function prepareMushafPageTransition(
   prevPageNum: number,
   nextPageNum: number,
   startOffsetPx: number
-): void {
+): (() => void) | null {
   clearPageTurnGhost();
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
     elMushafPage.style.transform = "";
-    return;
+    return null;
   }
 
   const diff = nextPageNum - prevPageNum;
   if (Math.abs(diff) !== 1) {
     elMushafPage.style.transform = "";
-    void elMushafPage.offsetWidth;
-    elMushafPage.classList.add("turn-fade");
-    return;
+    return () => {
+      void elMushafPage.offsetWidth;
+      elMushafPage.classList.add("turn-fade");
+    };
   }
 
   const isNext = diff === 1;
@@ -375,6 +382,10 @@ function startMushafPageTransition(
   const isSameSpread =
     (isNext && prevPageNum % 2 === 1 && nextPageNum % 2 === 0) ||
     (!isNext && prevPageNum % 2 === 0 && nextPageNum % 2 === 1);
+
+  const oldFontSize =
+    document.documentElement.style.getPropertyValue("--mushaf-font-size") ||
+    getComputedStyle(document.documentElement).getPropertyValue("--mushaf-font-size");
 
   const ghost = elMushafPage.cloneNode(true) as HTMLElement;
   ghost.removeAttribute("id");
@@ -388,42 +399,55 @@ function startMushafPageTransition(
     "turn-leaf-prev",
     "turn-fade"
   );
-  ghost.style.transform = "";
   ghost.style.opacity = "";
-  ghost.classList.add(
-    "page-turn-ghost",
-    isSameSpread
-      ? isNext
-        ? "ghost-spread-next"
-        : "ghost-spread-prev"
-      : isNext
-        ? "ghost-leaf-next"
-        : "ghost-leaf-prev"
-  );
-  ghost.style.setProperty("--ghost-start-x", `${startOffsetPx.toFixed(1)}px`);
+  if (oldFontSize) {
+    // Freeze the outgoing page's font size so fitMushafToScreen() never triggers reflow on the ghost
+    ghost.style.setProperty("--mushaf-font-size", oldFontSize);
+  }
+  const startPxStr = `${startOffsetPx.toFixed(1)}px`;
+  ghost.style.setProperty("--ghost-start-x", startPxStr);
+  ghost.style.transform = `translate3d(${startPxStr}, 0, 0)`;
+  ghost.classList.add("page-turn-ghost");
   elMushafStage.appendChild(ghost);
   activePageGhost = ghost;
 
   elMushafPage.classList.remove("is-swiping", "is-snap-back");
   elMushafPage.style.transform = "";
-  void elMushafPage.offsetWidth;
-  elMushafPage.classList.add(
-    isSameSpread
-      ? isNext
-        ? "turn-spread-next"
-        : "turn-spread-prev"
-      : isNext
-        ? "turn-leaf-next"
-        : "turn-leaf-prev"
-  );
+  elMushafPage.style.setProperty("--ghost-start-x", startPxStr);
 
-  const cleanup = () => {
-    if (activePageGhost === ghost) {
-      clearPageTurnGhost();
-    }
+  const ghostAnimClass = isSameSpread
+    ? isNext
+      ? "ghost-spread-next"
+      : "ghost-spread-prev"
+    : isNext
+      ? "ghost-leaf-next"
+      : "ghost-leaf-prev";
+  const pageAnimClass = isSameSpread
+    ? isNext
+      ? "turn-spread-next"
+      : "turn-spread-prev"
+    : isNext
+      ? "turn-leaf-next"
+      : "turn-leaf-prev";
+
+  return () => {
+    if (activePageGhost !== ghost) return;
+    activePageTurnRaf = requestAnimationFrame(() => {
+      activePageTurnRaf = null;
+      if (activePageGhost !== ghost) return;
+      ghost.style.transform = "";
+      ghost.classList.add(ghostAnimClass);
+      elMushafPage.classList.add(pageAnimClass);
+
+      const cleanup = () => {
+        if (activePageGhost === ghost) {
+          clearPageTurnGhost();
+        }
+      };
+      ghost.addEventListener("animationend", cleanup, { once: true });
+      activePageGhostTimer = window.setTimeout(cleanup, 400);
+    });
   };
-  ghost.addEventListener("animationend", cleanup, { once: true });
-  activePageGhostTimer = window.setTimeout(cleanup, 460);
 }
 
 const elFooterPageNum = $<HTMLButtonElement>("footer-page-num");
@@ -2509,9 +2533,10 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
 
   const swipeStart = pendingSwipeStartPx;
   pendingSwipeStartPx = 0;
-  if (prevPageNum !== null && prevPageNum !== safePage) {
-    startMushafPageTransition(prevPageNum, safePage, swipeStart);
-  }
+  const launchPageTransition =
+    prevPageNum !== null && prevPageNum !== safePage
+      ? prepareMushafPageTransition(prevPageNum, safePage, swipeStart)
+      : null;
   settings.lastPage = safePage;
   saveSettings(settings);
 
@@ -2536,13 +2561,22 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
     pendingPageFit = settings.layout !== "large";
     elWordCursorPill.classList.remove("is-visible");
     elMushafContent.appendChild(renderLinesDom(data.lines, safePage));
-    requestAnimationFrame(() => fitMushafToScreen());
+    elMushafStage.scrollTop = 0;
+    renderWordStates();
+    if (launchPageTransition) {
+      // Fit synchronously while the frozen ghost covers the stage so the GPU glide runs on a 100% idle main thread
+      fitMushafToScreen();
+      launchPageTransition();
+    } else {
+      requestAnimationFrame(() => fitMushafToScreen());
+    }
   } else {
     pendingPageFit = false;
     elMushafContent.appendChild(renderFallbackFlowDom(data));
+    elMushafStage.scrollTop = 0;
+    renderWordStates();
+    if (launchPageTransition) launchPageTransition();
   }
-  elMushafStage.scrollTop = 0;
-  renderWordStates();
 
   if (!data.lines) {
     void loadAuthenticPageLines(safePage, repo.surahNames).then((lines) => {
