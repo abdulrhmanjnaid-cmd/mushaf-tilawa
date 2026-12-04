@@ -3536,29 +3536,59 @@ input[type="range"]::-moz-range-thumb {
   transform: translateY(1px);
 }
 
-/* Clear, Graceful Basmala Header */
+/* Clear, Graceful Calligraphic Basmala Header harmonized with .surah-banner */
 .basmala-line {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
   text-align: center;
   font-family: var(--font-quran);
-  font-size: clamp(15px, calc(var(--mushaf-font-size) * 0.94), 21px);
+  font-size: clamp(17px, calc(var(--mushaf-font-size) * 1.06), 24px);
   font-weight: 400;
-  line-height: 1.55;
-  padding: 2px 6px 5px;
-  margin: 1px 0 3px;
+  line-height: 1.48;
+  padding: 2px 10px 4px;
+  margin: 2px 0 4px;
   color: var(--fg-text);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--gold) 18%, transparent);
   font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "mark" 1, "mkmk" 1;
   text-rendering: optimizeLegibility;
+  white-space: nowrap;
+}
+
+.basmala-line::before,
+.basmala-line::after {
+  content: "";
+  flex: 0 1 44px;
+  min-width: 18px;
+  height: 1.5px;
+  border-radius: 999px;
+  margin-top: 3px;
+}
+
+.basmala-line::before {
+  background: linear-gradient(
+    to left,
+    transparent 0%,
+    color-mix(in srgb, var(--gold) 72%, transparent) 80%,
+    var(--gold) 100%
+  );
 }
 
 .basmala-line::after {
-  content: "";
-  display: block;
-  width: 54px;
-  height: 1.5px;
-  margin: 3px auto 0;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 65%, transparent), transparent);
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    color-mix(in srgb, var(--gold) 72%, transparent) 80%,
+    var(--gold) 100%
+  );
+}
+
+.large-mode .basmala-line {
+  display: flex;
+  font-size: clamp(20px, calc(var(--mushaf-font-size) * 1.08), 30px);
+  margin: 10px 0 14px;
 }
 
 /* ===== Polish Pass 3: Smooth Focus Mode Transition & Smooth Theme Switching ===== */
