@@ -67,9 +67,18 @@
         </div>
       </header>
 
-      <div id="test-active-bar" class="test-active-bar hidden" role="region" aria-label="شريط وضع الاختبار">
-        <span id="test-active-label" class="test-active-label">اختبار · ١/١</span>
-        <button id="btn-test-bar-end" class="test-bar-end-btn" type="button">إنهاء</button>
+      <div id="test-active-bar" class="test-active-bar hidden" role="region" aria-label="شريط وضع الاختبار الذكي">
+        <div class="test-bar-main">
+          <div class="test-bar-top-row">
+            <span id="test-active-label" class="test-active-label">موضع ١/٥ · آية ٠/٥</span>
+            <span id="test-score-pills" class="test-score-pills">
+              <span id="test-pass-count" class="test-score-pass">✓ ٠</span>
+              <span id="test-fail-count" class="test-score-fail">✗ ٠</span>
+            </span>
+          </div>
+          <div id="test-spots-track" class="test-spots-track" aria-hidden="true"></div>
+        </div>
+        <button id="btn-test-skip-spot" class="test-bar-skip-btn" type="button" title="تخطي هذا الموضع إلى الموضع التالي">تخطّي</button>
       </div>
 
       <div class="status-hidden" hidden><span id="status-text"></span><span id="progress-counter"></span></div>
@@ -335,36 +344,47 @@
       </div>
     </div>
 
-    <div id="modal-test" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="وضع الاختبار">
+    <div id="modal-test" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="وضع الاختبار الذكي">
       <div class="modal-sheet">
         <div class="modal-header">
-          <h2>وضع الاختبار</h2>
+          <h2>وضع الاختبار الذكي</h2>
           <button id="close-test" class="close-btn" type="button" aria-label="إغلاق">✕</button>
         </div>
         <div class="settings-body">
           <div id="test-info" class="setting-hint"></div>
           <div class="setting-group">
-            <label class="setting-title">نوع الاختبار</label>
-            <div class="segmented cols-2" id="test-mode-selector">
-              <button type="button" data-test-mode="sequential" class="seg-btn active">تسميع متتابع</button>
-              <button type="button" data-test-mode="random" class="seg-btn">موضع عشوائي</button>
-            </div>
-            <div id="test-mode-hint" class="setting-hint">يبدأ التسميع من أول صفحة في النطاق مع إخفاء جميع الكلمات.</div>
-          </div>
-          <div class="setting-group">
-            <label class="setting-title">نطاق الاختبار (بالصفحات)</label>
+            <label class="setting-title">نطاق الاختبار (سورة أو جزء أو نطاق صفحات)</label>
             <div class="jump-controls">
               <input id="test-from" type="number" min="1" max="604" inputmode="numeric" placeholder="من صفحة" />
               <input id="test-to" type="number" min="1" max="604" inputmode="numeric" placeholder="إلى صفحة" />
             </div>
-            <div class="segmented" style="margin-top:8px">
-              <button type="button" id="test-fill-page" class="seg-btn">هذه الصفحة</button>
-              <button type="button" id="test-fill-surah" class="seg-btn">السورة</button>
-              <button type="button" id="test-fill-juz" class="seg-btn">الجزء</button>
+            <div class="segmented cols-2" style="margin-top:8px">
+              <button type="button" id="test-fill-surah" class="seg-btn">السورة الحالية</button>
+              <button type="button" id="test-fill-juz" class="seg-btn">الجزء الحالي</button>
             </div>
           </div>
-          <button id="btn-test-start" type="button" class="primary-small-btn" style="width:100%;padding:12px">ابدأ الاختبار</button>
-          <button id="btn-test-next-random" type="button" class="secondary-full-btn hidden">سؤال عشوائي آخر في النطاق</button>
+
+          <div class="setting-group">
+            <label class="setting-title">عدد مواضع الاختبار</label>
+            <div class="segmented cols-4" id="test-spots-selector">
+              <button type="button" data-spots="3" class="seg-btn">٣</button>
+              <button type="button" data-spots="5" class="seg-btn active">٥</button>
+              <button type="button" data-spots="7" class="seg-btn">٧</button>
+              <button type="button" data-spots="10" class="seg-btn">١٠</button>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <label class="setting-title">عدد الآيات المطلوبة بعد كل موضع</label>
+            <div class="segmented" id="test-ayahs-selector">
+              <button type="button" data-ayahs="5" class="seg-btn active">٥ آيات</button>
+              <button type="button" data-ayahs="7" class="seg-btn">٧ آيات</button>
+              <button type="button" data-ayahs="10" class="seg-btn">١٠ آيات</button>
+            </div>
+            <div class="setting-hint">يُظهر التطبيق بداية كل آية ثم يتابع تلاوتك حتى إتمام العدد المطلوب وينتقل تلقائياً للموضع التالي.</div>
+          </div>
+
+          <button id="btn-test-start" type="button" class="primary-small-btn" style="width:100%;padding:12px">ابدأ الاختبار الذكي</button>
           <button id="btn-test-stop" type="button" class="secondary-full-btn danger-outline-btn hidden">إنهاء الاختبار وعرض التقرير</button>
         </div>
       </div>
@@ -390,6 +410,12 @@
               <span id="summary-scope" class="summary-kpi-val">٠</span>
               <span id="summary-scope-label" class="summary-kpi-label">كلمة متلوة</span>
             </div>
+          </div>
+
+          <div id="summary-test-section" class="setting-group hidden">
+            <div class="setting-title">نتائج مواضع الاختبار</div>
+            <div id="summary-test-score" class="summary-test-score"></div>
+            <div id="summary-test-spots" class="summary-mistakes-list"></div>
           </div>
 
           <div id="summary-mistakes-section" class="setting-group">
