@@ -4636,6 +4636,7 @@ html.theme-transitioning .focus-float-bar {
   margin: 0 !important;
   pointer-events: none !important;
   z-index: 6 !important;
+  contain: layout style paint;
   will-change: transform, opacity;
 }
 
@@ -4660,7 +4661,7 @@ html.theme-transitioning .focus-float-bar {
 
 @keyframes pageSpreadNextIn {
   0% {
-    transform: translate3d(-100%, 0, 0);
+    transform: translate3d(calc(-100% + var(--ghost-start-x, 0px)), 0, 0);
   }
   100% {
     transform: translate3d(0, 0, 0);
@@ -4669,7 +4670,7 @@ html.theme-transitioning .focus-float-bar {
 
 @keyframes pageSpreadPrevIn {
   0% {
-    transform: translate3d(100%, 0, 0);
+    transform: translate3d(calc(100% + var(--ghost-start-x, 0px)), 0, 0);
   }
   100% {
     transform: translate3d(0, 0, 0);
@@ -4678,20 +4679,20 @@ html.theme-transitioning .focus-float-bar {
 
 .page-turn-ghost.ghost-spread-next {
   box-shadow: -12px 0 28px rgba(0, 0, 0, 0.12);
-  animation: ghostSpreadNext 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ghostSpreadNext 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .page-turn-ghost.ghost-spread-prev {
   box-shadow: 12px 0 28px rgba(0, 0, 0, 0.12);
-  animation: ghostSpreadPrev 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ghostSpreadPrev 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .mushaf-page.turn-spread-next {
-  animation: pageSpreadNextIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pageSpreadNextIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .mushaf-page.turn-spread-prev {
-  animation: pageSpreadPrevIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pageSpreadPrevIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* 2. Turning a physical leaf over the spine (Left page -> next Right page, or Right page -> prev Left page) */
@@ -4741,20 +4742,20 @@ html.theme-transitioning .focus-float-bar {
 
 .page-turn-ghost.ghost-leaf-next {
   box-shadow: -18px 0 36px rgba(0, 0, 0, 0.18);
-  animation: ghostLeafNext 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ghostLeafNext 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .page-turn-ghost.ghost-leaf-prev {
   box-shadow: 18px 0 36px rgba(0, 0, 0, 0.18);
-  animation: ghostLeafPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ghostLeafPrev 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .mushaf-page.turn-leaf-next {
-  animation: pageLeafNextIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pageLeafNextIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .mushaf-page.turn-leaf-prev {
-  animation: pageLeafPrevIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pageLeafPrevIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes pageSoftFadeIn {
