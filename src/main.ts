@@ -278,6 +278,7 @@ const elBtnModeSwitch = $<HTMLButtonElement>("btn-mode-switch");
 const elModeSwitchLabel = $<HTMLSpanElement>("mode-switch-label");
 const elModeSwitchMenu = $<HTMLDivElement>("mode-switch-menu");
 const elModeMenuItems = Array.from(elModeSwitchMenu.querySelectorAll<HTMLButtonElement>(".mode-menu-item"));
+const elModeReciterDrawer = $<HTMLDivElement>("mode-reciter-drawer");
 const elModeReciterPills = Array.from(elModeSwitchMenu.querySelectorAll<HTMLButtonElement>(".mode-reciter-pill"));
 const elListenNavGroup = $<HTMLDivElement>("listen-nav-group");
 const elBtnListenPrev = $<HTMLButtonElement>("btn-listen-prev");
@@ -326,12 +327,103 @@ function closeModal(modal: HTMLElement): void {
   modalCloseTimers.set(modal, t);
 }
 
-function animatePageTurn(direction: "next" | "prev" | "fade"): void {
-  elPageFrame.classList.remove("anim-next", "anim-prev", "anim-fade");
-  void elPageFrame.offsetWidth;
-  elPageFrame.classList.add(
-    direction === "next" ? "anim-next" : direction === "prev" ? "anim-prev" : "anim-fade"
+let activePageGhost: HTMLElement | null = null;
+let activePageGhostTimer: number | null = null;
+let pendingSwipeStartPx = 0;
+
+function clearPageTurnGhost(): void {
+  if (activePageGhostTimer !== null) {
+    window.clearTimeout(activePageGhostTimer);
+    activePageGhostTimer = null;
+  }
+  if (activePageGhost) {
+    activePageGhost.remove();
+    activePageGhost = null;
+  }
+  elMushafPage.classList.remove(
+    "turn-spread-next",
+    "turn-spread-prev",
+    "turn-leaf-next",
+    "turn-leaf-prev",
+    "turn-fade"
   );
+}
+
+function startMushafPageTransition(
+  prevPageNum: number,
+  nextPageNum: number,
+  startOffsetPx: number
+): void {
+  clearPageTurnGhost();
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    elMushafPage.style.transform = "";
+    return;
+  }
+
+  const diff = nextPageNum - prevPageNum;
+  if (Math.abs(diff) !== 1) {
+    elMushafPage.style.transform = "";
+    void elMushafPage.offsetWidth;
+    elMushafPage.classList.add("turn-fade");
+    return;
+  }
+
+  const isNext = diff === 1;
+  // In an Arabic RTL Mushaf, odd pages (1,3,5...) are Right pages and even pages (2,4,6...) are Left pages.
+  // Moving odd -> even (next) or even -> odd (prev) glides across the SAME open two-page spread.
+  // Moving even -> odd (next) or odd -> even (prev) turns a physical leaf over the spine.
+  const isSameSpread =
+    (isNext && prevPageNum % 2 === 1 && nextPageNum % 2 === 0) ||
+    (!isNext && prevPageNum % 2 === 0 && nextPageNum % 2 === 1);
+
+  const ghost = elMushafPage.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute("id");
+  ghost.querySelectorAll("[id]").forEach((node) => node.removeAttribute("id"));
+  ghost.classList.remove(
+    "is-swiping",
+    "is-snap-back",
+    "turn-spread-next",
+    "turn-spread-prev",
+    "turn-leaf-next",
+    "turn-leaf-prev",
+    "turn-fade"
+  );
+  ghost.style.transform = "";
+  ghost.style.opacity = "";
+  ghost.classList.add(
+    "page-turn-ghost",
+    isSameSpread
+      ? isNext
+        ? "ghost-spread-next"
+        : "ghost-spread-prev"
+      : isNext
+        ? "ghost-leaf-next"
+        : "ghost-leaf-prev"
+  );
+  ghost.style.setProperty("--ghost-start-x", `${startOffsetPx.toFixed(1)}px`);
+  elMushafStage.appendChild(ghost);
+  activePageGhost = ghost;
+
+  elMushafPage.classList.remove("is-swiping", "is-snap-back");
+  elMushafPage.style.transform = "";
+  void elMushafPage.offsetWidth;
+  elMushafPage.classList.add(
+    isSameSpread
+      ? isNext
+        ? "turn-spread-next"
+        : "turn-spread-prev"
+      : isNext
+        ? "turn-leaf-next"
+        : "turn-leaf-prev"
+  );
+
+  const cleanup = () => {
+    if (activePageGhost === ghost) {
+      clearPageTurnGhost();
+    }
+  };
+  ghost.addEventListener("animationend", cleanup, { once: true });
+  activePageGhostTimer = window.setTimeout(cleanup, 460);
 }
 
 const elFooterPageNum = $<HTMLButtonElement>("footer-page-num");
@@ -903,9 +995,23 @@ function buildEveryAyahUrl(reciter: ReciterId, surah: number, ayah: number): str
   return `https://everyayah.com/data/${reciter}/${sss}${aaa}.mp3`;
 }
 
+function setReciterDrawerOpen(open: boolean): void {
+  elModeReciterDrawer.classList.toggle("is-open", open);
+  elModeReciterDrawer.setAttribute("aria-hidden", open ? "false" : "true");
+}
+
+function setModeSwitchMenuOpen(open: boolean): void {
+  elModeSwitchMenu.classList.toggle("is-open", open);
+  elModeSwitchMenu.setAttribute("aria-hidden", open ? "false" : "true");
+  elBtnModeSwitch.setAttribute("aria-expanded", open ? "true" : "false");
+  elBtnModeSwitch.classList.toggle("is-menu-open", open);
+  if (open) {
+    setReciterDrawerOpen(appMode === "listen");
+  }
+}
+
 function closeModeSwitchMenu(): void {
-  elModeSwitchMenu.classList.add("hidden");
-  elBtnModeSwitch.setAttribute("aria-expanded", "false");
+  setModeSwitchMenuOpen(false);
 }
 
 function syncListenReciterUi(): void {
@@ -1248,7 +1354,9 @@ function setAppMode(nextMode: AppMode): void {
   }
 
   appMode = nextMode;
-  closeModeSwitchMenu();
+  if (nextMode !== "listen") {
+    closeModeSwitchMenu();
+  }
 
   if (nextMode === "listen") {
     if (tilawa.isListening) {
@@ -2399,14 +2507,10 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   const myVersion = ++renderVersion;
   currentPage = data;
 
+  const swipeStart = pendingSwipeStartPx;
+  pendingSwipeStartPx = 0;
   if (prevPageNum !== null && prevPageNum !== safePage) {
-    const dir =
-      Math.abs(safePage - prevPageNum) === 1
-        ? safePage > prevPageNum
-          ? "next"
-          : "prev"
-        : "fade";
-    animatePageTurn(dir);
+    startMushafPageTransition(prevPageNum, safePage, swipeStart);
   }
   settings.lastPage = safePage;
   saveSettings(settings);
@@ -3706,6 +3810,7 @@ function setupSwipeNavigation(): void {
   let startY = 0;
   let isHorizontalSwipe = false;
   let movedDuringTouch = false;
+  let lastDampedPx = 0;
 
   elMushafStage.addEventListener(
     "touchstart",
@@ -3715,6 +3820,8 @@ function setupSwipeNavigation(): void {
       startY = e.touches[0].clientY;
       isHorizontalSwipe = false;
       movedDuringTouch = false;
+      lastDampedPx = 0;
+      elMushafPage.classList.remove("is-snap-back");
     },
     { passive: true }
   );
@@ -3728,31 +3835,39 @@ function setupSwipeNavigation(): void {
       if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
         movedDuringTouch = true;
       }
-      if (!isHorizontalSwipe && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (!isHorizontalSwipe && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) {
         isHorizontalSwipe = true;
-        elPageFrame.classList.add("is-swiping");
+        clearPageTurnGhost();
+        elMushafPage.classList.add("is-swiping");
       }
       if (isHorizontalSwipe) {
-        const damped = Math.max(-44, Math.min(44, dx * 0.34));
-        const fade = Math.max(0.72, 1 - Math.abs(dx) / 360);
-        const tilt = (-damped * 0.1).toFixed(2);
-        elPageFrame.style.transform = `translateX(${damped.toFixed(1)}px) rotateY(${tilt}deg)`;
-        elPageFrame.style.opacity = fade.toFixed(2);
+        // Gentle edge resistance at pages 1 and 604
+        const blocked =
+          (dx > 0 && currentPage.pageNumber >= 604) ||
+          (dx < 0 && currentPage.pageNumber <= 1);
+        const factor = blocked ? 0.18 : 0.68;
+        const limit = blocked ? 36 : 128;
+        lastDampedPx = Math.max(-limit, Math.min(limit, dx * factor));
+        elMushafPage.style.transform = `translate3d(${lastDampedPx.toFixed(1)}px, 0, 0)`;
       }
     },
     { passive: true }
   );
 
-  const resetSwipeTransform = () => {
+  const springBackSwipe = () => {
     if (isHorizontalSwipe) {
-      elPageFrame.classList.remove("is-swiping");
-      elPageFrame.style.transform = "";
-      elPageFrame.style.opacity = "";
+      elMushafPage.classList.remove("is-swiping");
+      elMushafPage.classList.add("is-snap-back");
+      elMushafPage.style.transform = "";
       isHorizontalSwipe = false;
+      lastDampedPx = 0;
+      window.setTimeout(() => {
+        elMushafPage.classList.remove("is-snap-back");
+      }, 260);
     }
   };
 
-  elMushafStage.addEventListener("touchcancel", resetSwipeTransform, { passive: true });
+  elMushafStage.addEventListener("touchcancel", springBackSwipe, { passive: true });
 
   elMushafStage.addEventListener(
     "touchend",
@@ -3763,16 +3878,23 @@ function setupSwipeNavigation(): void {
           suppressNextStageClick = false;
         }, 320);
       }
-      resetSwipeTransform();
-      if (!currentPage || e.changedTouches.length !== 1) return;
+      if (!currentPage || e.changedTouches.length !== 1) {
+        springBackSwipe();
+        return;
+      }
       const dx = e.changedTouches[0].clientX - startX;
       const dy = e.changedTouches[0].clientY - startY;
-      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.6) {
-        if (dx > 0 && currentPage.pageNumber < 604) {
-          void navigateToPage(currentPage.pageNumber + 1);
-        } else if (dx < 0 && currentPage.pageNumber > 1) {
-          void navigateToPage(currentPage.pageNumber - 1);
-        }
+      const willFlipNext = dx > 52 && Math.abs(dx) > Math.abs(dy) * 1.45 && currentPage.pageNumber < 604;
+      const willFlipPrev = dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.45 && currentPage.pageNumber > 1;
+
+      if (willFlipNext || willFlipPrev) {
+        pendingSwipeStartPx = lastDampedPx;
+        isHorizontalSwipe = false;
+        lastDampedPx = 0;
+        elMushafPage.classList.remove("is-swiping", "is-snap-back");
+        void navigateToPage(currentPage.pageNumber + (willFlipNext ? 1 : -1));
+      } else {
+        springBackSwipe();
       }
     },
     { passive: true }
@@ -3923,9 +4045,8 @@ function bindEvents(): void {
   });
   elBtnModeSwitch.addEventListener("click", (e) => {
     e.stopPropagation();
-    const willOpen = elModeSwitchMenu.classList.contains("hidden");
-    elModeSwitchMenu.classList.toggle("hidden", !willOpen);
-    elBtnModeSwitch.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    const willOpen = !elModeSwitchMenu.classList.contains("is-open");
+    setModeSwitchMenuOpen(willOpen);
   });
   elModeReciterPills.forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -4021,7 +4142,7 @@ function bindEvents(): void {
 
   document.addEventListener("click", (e) => {
     const target = e.target as HTMLElement | null;
-    if (!elModeSwitchMenu.classList.contains("hidden") && !target?.closest("#mode-switch-menu") && !target?.closest("#btn-mode-switch")) {
+    if (elModeSwitchMenu.classList.contains("is-open") && !target?.closest("#mode-switch-menu") && !target?.closest("#btn-mode-switch")) {
       closeModeSwitchMenu();
     }
     if (!elWeakWordPopover.classList.contains("hidden") && !target?.closest("#weak-word-popover") && !target?.closest(".weak-spot-word")) {
@@ -4348,6 +4469,20 @@ function bindEvents(): void {
     btn.addEventListener("click", () => {
       const targetMode = btn.dataset.appMode as AppMode | undefined;
       if (!targetMode) return;
+      if (targetMode === "listen") {
+        if (smartTest) {
+          finishActiveTestCallback?.();
+        }
+        const alreadyListen = appMode === "listen";
+        if (!alreadyListen) {
+          setAppMode("listen");
+        }
+        // Keep menu open and smoothly reveal reciter names right below "وضع التلاوة"
+        setModeSwitchMenuOpen(true);
+        setReciterDrawerOpen(true);
+        return;
+      }
+      setReciterDrawerOpen(false);
       closeModeSwitchMenu();
       if (targetMode === "test") {
         if (appMode === "listen") {
@@ -4710,7 +4845,7 @@ function bindEvents(): void {
       return;
     }
     if (suppressNextWordClick || suppressNextStageClick) return;
-    if (!elModeSwitchMenu.classList.contains("hidden")) return;
+    if (elModeSwitchMenu.classList.contains("is-open")) return;
     if (!elWeakWordPopover.classList.contains("hidden")) return;
     if (target?.closest("#footer-page-num, #page-scrubber, .ayah-number, button, a, input")) return;
     setFocusMode(!isFocusMode);

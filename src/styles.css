@@ -4438,6 +4438,14 @@ html.theme-transitioning .focus-float-bar {
   transform: scale(0.92);
 }
 
+.dock-mode-switch-btn svg {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dock-mode-switch-btn.is-menu-open svg {
+  transform: rotate(180deg);
+}
+
 .mode-switch-menu {
   position: absolute;
   inset-inline-end: 14px;
@@ -4454,6 +4462,42 @@ html.theme-transitioning .focus-float-bar {
   flex-direction: column;
   gap: 3px;
   z-index: 36;
+  transform-origin: bottom left;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.93);
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition:
+    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.28s;
+}
+
+.mode-switch-menu.is-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Collapsible reciter drawer: hidden until "وضع التلاوة" is clicked */
+.mode-reciter-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.mode-reciter-drawer.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.mode-reciter-drawer-inner {
+  overflow: hidden;
 }
 
 .mode-menu-section-label {
@@ -4563,5 +4607,184 @@ html.theme-transitioning .focus-float-bar {
 @media (prefers-reduced-motion: reduce) {
   .ayah-highlight-band {
     transition: none;
+  }
+}
+
+/* ===== Fluid Dual-Layer Mushaf Spread & Leaf-Turn Page Transitions ===== */
+.mushaf-stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.mushaf-page {
+  position: relative;
+  z-index: 2;
+  will-change: transform;
+}
+
+.mushaf-page.is-swiping {
+  transition: none !important;
+}
+
+.mushaf-page.is-snap-back {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-turn-ghost {
+  position: absolute !important;
+  inset: 0 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+  z-index: 6 !important;
+  will-change: transform, opacity;
+}
+
+/* 1. Gliding across the SAME open two-page spread (Right page <-> Left page across center spine) */
+@keyframes ghostSpreadNext {
+  0% {
+    transform: translate3d(var(--ghost-start-x, 0px), 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes ghostSpreadPrev {
+  0% {
+    transform: translate3d(var(--ghost-start-x, 0px), 0, 0);
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes pageSpreadNextIn {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pageSpreadPrevIn {
+  0% {
+    transform: translate3d(100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.page-turn-ghost.ghost-spread-next {
+  box-shadow: -12px 0 28px rgba(0, 0, 0, 0.12);
+  animation: ghostSpreadNext 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.page-turn-ghost.ghost-spread-prev {
+  box-shadow: 12px 0 28px rgba(0, 0, 0, 0.12);
+  animation: ghostSpreadPrev 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mushaf-page.turn-spread-next {
+  animation: pageSpreadNextIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mushaf-page.turn-spread-prev {
+  animation: pageSpreadPrevIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 2. Turning a physical leaf over the spine (Left page -> next Right page, or Right page -> prev Left page) */
+@keyframes ghostLeafNext {
+  0% {
+    transform: translate3d(var(--ghost-start-x, 0px), 0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(104%, 0, 0) scale(0.985);
+    opacity: 0.94;
+  }
+}
+
+@keyframes ghostLeafPrev {
+  0% {
+    transform: translate3d(var(--ghost-start-x, 0px), 0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-104%, 0, 0) scale(0.985);
+    opacity: 0.94;
+  }
+}
+
+@keyframes pageLeafNextIn {
+  0% {
+    transform: translate3d(-18%, 0, 0) scale(0.978);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pageLeafPrevIn {
+  0% {
+    transform: translate3d(18%, 0, 0) scale(0.978);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.page-turn-ghost.ghost-leaf-next {
+  box-shadow: -18px 0 36px rgba(0, 0, 0, 0.18);
+  animation: ghostLeafNext 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.page-turn-ghost.ghost-leaf-prev {
+  box-shadow: 18px 0 36px rgba(0, 0, 0, 0.18);
+  animation: ghostLeafPrev 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mushaf-page.turn-leaf-next {
+  animation: pageLeafNextIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mushaf-page.turn-leaf-prev {
+  animation: pageLeafPrevIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes pageSoftFadeIn {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mushaf-page.turn-fade {
+  animation: pageSoftFadeIn 0.24s ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-switch-menu,
+  .mode-reciter-drawer,
+  .dock-mode-switch-btn svg,
+  .mushaf-page.is-snap-back {
+    transition: none;
+  }
+  .page-turn-ghost,
+  .mushaf-page.turn-spread-next,
+  .mushaf-page.turn-spread-prev,
+  .mushaf-page.turn-leaf-next,
+  .mushaf-page.turn-leaf-prev,
+  .mushaf-page.turn-fade {
+    animation: none !important;
   }
 }
