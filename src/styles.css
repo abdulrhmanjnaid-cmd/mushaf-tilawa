@@ -4133,24 +4133,6 @@ html.theme-transitioning .focus-float-bar {
   border-bottom: 2.5px dotted color-mix(in srgb, var(--primary) 34%, transparent);
 }
 
-/* Hide Style: first-letter */
-[data-hide-style="first-letter"] .word-token.hidden-word::after {
-  content: attr(data-first-char);
-  top: 0;
-  left: auto;
-  inset-inline-start: 0;
-  transform: none;
-  width: auto;
-  height: auto;
-  border-radius: 0;
-  background: transparent;
-  color: color-mix(in srgb, var(--fg-text) 78%, transparent);
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-  white-space: nowrap;
-}
-
 @keyframes wordSoftReveal {
   0% {
     opacity: 0.25;
@@ -4272,4 +4254,91 @@ html.theme-transitioning .focus-float-bar {
   cursor: pointer;
   display: grid;
   place-items: center;
+}
+
+/* ===== Polish Pass 6: Menu Positioning, Status Chip Footer Alignment, Block Baseline, Seamless Page Behind Dock & Disabled Eye in Test ===== */
+
+/* 1. Fix #dock-more-menu clipping (dedicated animation without translateX(-50%)) */
+@keyframes dockMenuPop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dock-more-menu {
+  inset-inline-end: 14px;
+  inset-inline-start: auto;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+  transform-origin: bottom left;
+  animation: dockMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 2. Place #status-chip cleanly on the footer row opposite the page number (zero overlap with center mic or line 15) */
+.status-chip {
+  inset-inline-start: auto;
+  inset-inline-end: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 95px);
+  transform: translateY(0);
+  max-width: calc(100% - 92px);
+  min-height: 26px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+}
+
+.status-chip.is-hidden {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.app-shell.is-even-page .status-chip {
+  inset-inline-start: 14px;
+  inset-inline-end: auto;
+}
+
+.app-shell.focus-mode .status-chip {
+  inset-inline-start: auto;
+  inset-inline-end: 102px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+}
+
+.app-shell.focus-mode.is-even-page .status-chip {
+  inset-inline-start: 102px;
+  inset-inline-end: auto;
+}
+
+/* 3. Align hidden-word blocks & dots vertically with Arabic letter bodies */
+.word-token.hidden-word::after {
+  top: 63%;
+  height: 0.42em;
+}
+
+[data-hide-style="dots"] .word-token.hidden-word::after {
+  top: 67%;
+}
+
+/* 4. Extend Mushaf page & book-spine seamlessly behind the floating dock (no abrupt bottom cutoff box) */
+.mushaf-stage {
+  padding-bottom: 0;
+}
+
+.mushaf-page-frame {
+  padding: 4px 9px calc(env(safe-area-inset-bottom, 0px) + 90px);
+  transition: padding-bottom 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-shell.focus-mode .mushaf-page-frame {
+  padding-bottom: 2px;
+}
+
+/* 5. Disabled visual state for eye toggle & hide-mode selector during Test Mode */
+.eye-toggle-btn:disabled,
+#hide-mode-selector .seg-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+  pointer-events: none;
 }

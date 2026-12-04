@@ -76,10 +76,7 @@ function loadSettings(): AppSettings {
     return {
       theme: parsed.theme === "dark" || parsed.theme === "light" ? parsed.theme : "paper",
       hideMode: parsed.hideMode === "none" ? "none" : "all",
-      hideStyle:
-        parsed.hideStyle === "dots" || parsed.hideStyle === "first-letter"
-          ? parsed.hideStyle
-          : "blocks",
+      hideStyle: parsed.hideStyle === "dots" ? "dots" : "blocks",
       fontSize:
         typeof parsed.fontSize === "number" ? Math.min(46, Math.max(17, parsed.fontSize)) : 24,
       showMistakes: typeof parsed.showMistakes === "boolean" ? parsed.showMistakes : true,
@@ -1275,7 +1272,7 @@ async function importBackupJson(file: File): Promise<void> {
       const s = parsed.settings;
       if (s.theme === "paper" || s.theme === "light" || s.theme === "dark") settings.theme = s.theme;
       if (s.hideMode === "all" || s.hideMode === "none") settings.hideMode = s.hideMode;
-      if (s.hideStyle === "blocks" || s.hideStyle === "dots" || s.hideStyle === "first-letter") {
+      if (s.hideStyle === "blocks" || s.hideStyle === "dots") {
         settings.hideStyle = s.hideStyle;
       }
       if (typeof s.fontSize === "number") settings.fontSize = Math.min(46, Math.max(17, s.fontSize));
@@ -1402,7 +1399,7 @@ const EYE_CLOSED_SVG =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
 function applyHideStyle(style: HideStyle): void {
-  const safe: HideStyle = style === "dots" || style === "first-letter" ? style : "blocks";
+  const safe: HideStyle = style === "dots" ? "dots" : "blocks";
   settings.hideStyle = safe;
   document.documentElement.setAttribute("data-hide-style", safe);
   document.querySelectorAll<HTMLButtonElement>("#hide-style-selector .seg-btn").forEach((btn) => {
@@ -1495,6 +1492,13 @@ function staggerWeakSpotsOnPage(): void {
 }
 
 function updateTestChrome(): void {
+  const inTest = Boolean(testRange);
+  elBtnToggleMode.disabled = inTest;
+  elBtnToggleMode.setAttribute("aria-disabled", inTest ? "true" : "false");
+  document.querySelectorAll<HTMLButtonElement>("#hide-mode-selector .seg-btn").forEach((btn) => {
+    btn.disabled = inTest;
+  });
+
   if (!testRange) {
     elTestActiveBar.classList.add("hidden");
     elBtnDockMore.classList.remove("hidden");
@@ -1667,8 +1671,7 @@ function createWordElement(
   span.dataset.ayah = String(ayah);
   const { cleanWord, waqfLabels } = extractWaqfMarks(text, trailingMark);
   span.textContent = cleanWord;
-  const firstMatch = cleanWord.match(/^[^ً-ٰٟۖ-ࣰۭ-ࣿ][ً-ٰٟۖ-ࣰۭ-ࣿ]*/);
-  if (firstMatch) span.dataset.firstChar = firstMatch[0];
+
   if (waqfLabels.length > 0) {
     // مرساة بلا أي عرض أو ارتفاع على خط الأساس، والعلامة نفسها معلّقة فوقها (مثل Tarteel)
     const markEl = document.createElement("span");
@@ -3376,6 +3379,7 @@ function bindEvents(): void {
   });
 
   elBtnToggleMode.addEventListener("click", () => {
+    if (testRange) return;
     const next: HideMode = settings.hideMode === "none" ? "all" : "none";
     applyHideMode(next, true);
   });
@@ -3790,6 +3794,7 @@ function bindEvents(): void {
 
   document.querySelectorAll<HTMLButtonElement>("#hide-mode-selector .seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (testRange) return;
       const val = btn.dataset.hideVal as HideMode | undefined;
       if (val) applyHideMode(val, true);
     });

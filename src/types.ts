@@ -1,6 +1,6 @@
 export type ThemeMode = "paper" | "light" | "dark";
 export type HideMode = "all" | "first-word" | "none";
-export type HideStyle = "blocks" | "dots" | "first-letter";
+export type HideStyle = "blocks" | "dots";
 export type TestMode = "sequential" | "random";
 export type ReciterId = "Husary_64kbps" | "Minshawy_Murattal_128kbps" | "Alafasy_64kbps";
 export type ModelTier = "auto" | "full";
