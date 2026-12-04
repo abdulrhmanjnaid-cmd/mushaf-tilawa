@@ -3972,7 +3972,7 @@ html.theme-transitioning .focus-float-bar {
   justify-self: start;
 }
 
-.dock-more-btn,
+.dock-test-btn,
 .dock-end-test-btn {
   justify-self: end;
 }
@@ -4014,49 +4014,6 @@ html.theme-transitioning .focus-float-bar {
   background: color-mix(in srgb, var(--due) 18%, transparent);
   color: var(--due);
   padding-inline: 16px;
-}
-
-/* Dock More Popover Menu (إعادة / تركيز / اختبار) */
-.dock-more-menu {
-  position: absolute;
-  inset-inline-end: 14px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
-  min-width: 150px;
-  padding: 6px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--bg-surface) 96%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  z-index: 36;
-  animation: toastSlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.dock-menu-item {
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
-  border: none;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--fg-text);
-  font-family: var(--font-ui);
-  font-size: 13.5px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  text-align: right;
-  transition: background-color 0.14s ease;
-}
-
-.dock-menu-item:active {
-  background: var(--bg-pill);
 }
 
 /* Status chip centered cleanly right above the floating dock */
@@ -4257,26 +4214,6 @@ html.theme-transitioning .focus-float-bar {
 }
 
 /* ===== Polish Pass 6: Menu Positioning, Status Chip Footer Alignment, Block Baseline, Seamless Page Behind Dock & Disabled Eye in Test ===== */
-
-/* 1. Fix #dock-more-menu clipping (dedicated animation without translateX(-50%)) */
-@keyframes dockMenuPop {
-  0% {
-    opacity: 0;
-    transform: translateY(10px) scale(0.95);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.dock-more-menu {
-  inset-inline-end: 14px;
-  inset-inline-start: auto;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
-  transform-origin: bottom left;
-  animation: dockMenuPop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
 
 /* 2. Place #status-chip cleanly on the footer row opposite the page number (zero overlap with center mic or line 15) */
 .status-chip {

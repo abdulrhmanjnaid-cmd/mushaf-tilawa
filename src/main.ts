@@ -265,7 +265,6 @@ const elWordCursorPill = $<HTMLDivElement>("word-cursor-pill");
 const elMushafContent = $<HTMLDivElement>("mushaf-content");
 
 const elAppShell = $<HTMLDivElement>("app");
-const elBtnFocusMode = $<HTMLButtonElement>("btn-focus-mode");
 const elFocusFloatBar = $<HTMLDivElement>("focus-float-bar");
 const elBtnFocusMic = $<HTMLButtonElement>("btn-focus-mic");
 const elFocusMicRing = $<HTMLSpanElement>("focus-mic-ring");
@@ -344,13 +343,10 @@ const elBtnHint = $<HTMLButtonElement>("btn-hint");
 const elHintDots = Array.from(document.querySelectorAll<HTMLSpanElement>("#hint-dots .hint-dot"));
 const elBtnMic = $<HTMLButtonElement>("btn-mic");
 const elMicRing = $<HTMLSpanElement>("mic-ring");
-const elBtnDockMore = $<HTMLButtonElement>("btn-dock-more");
 const elBtnDockEndTest = $<HTMLButtonElement>("btn-dock-end-test");
-const elDockMoreMenu = $<HTMLDivElement>("dock-more-menu");
 const elBtnMenuTest = $<HTMLButtonElement>("btn-menu-test");
 const elBtnToggleMode = $<HTMLButtonElement>("btn-toggle-mode");
 const elModeIcon = $<HTMLSpanElement>("mode-icon");
-const elBtnResetPage = $<HTMLButtonElement>("btn-reset-page");
 
 const elWeakWordPopover = $<HTMLDivElement>("weak-word-popover");
 const elWeakPopoverText = $<HTMLSpanElement>("weak-popover-text");
@@ -473,6 +469,7 @@ let searchDebounceTimer: number | null = null;
 // Long-Press Ayah Action Sheet & Audio State
 let selectedAyahRef: { surah: number; ayah: number; page: number; firstWordKey: string; text: string; surahNameUi: string } | null = null;
 let suppressNextWordClick = false;
+let suppressNextStageClick = false;
 let ayahAudio: HTMLAudioElement | null = null;
 let ayahRepeatTarget = 1;
 let ayahRepeatPlayed = 0;
@@ -1471,11 +1468,6 @@ function resetHintCounter(): void {
   setHintLevel(0);
 }
 
-function closeDockMoreMenu(): void {
-  elDockMoreMenu.classList.add("hidden");
-  elBtnDockMore.setAttribute("aria-expanded", "false");
-}
-
 function closeWeakWordPopover(): void {
   activePopoverWeakKey = null;
   elWeakWordPopover.classList.add("hidden");
@@ -1532,7 +1524,7 @@ function updateTestChrome(): void {
 
   if (!smartTest) {
     elTestActiveBar.classList.add("hidden");
-    elBtnDockMore.classList.remove("hidden");
+    elBtnMenuTest.classList.remove("hidden");
     elBtnDockEndTest.classList.add("hidden");
     return;
   }
@@ -1570,8 +1562,7 @@ function updateTestChrome(): void {
     smartTest.currentIndex >= totalSpots - 1 ? "إنهاء" : "تخطّي";
 
   elTestActiveBar.classList.remove("hidden");
-  closeDockMoreMenu();
-  elBtnDockMore.classList.add("hidden");
+  elBtnMenuTest.classList.add("hidden");
   elBtnDockEndTest.classList.remove("hidden");
 }
 
@@ -1737,6 +1728,7 @@ function createWordElement(
   span.addEventListener("click", (e) => {
     if (suppressNextWordClick) return;
     if (!revealedKeys.has(key)) {
+      e.stopPropagation();
       if (hintLevel > 0) resetHintCounter();
       revealedKeys.add(key);
       activeWordKey = key;
@@ -1798,8 +1790,9 @@ function renderLinesDom(lines: MushafLine[], pageNumber: number): DocumentFragme
         ayahEnd.textContent = toArabicDigits(item.ayahNumber);
         if (item.surah) {
           attachLongPressHandlers(ayahEnd, item.surah, item.ayahNumber);
-          ayahEnd.addEventListener("click", () => {
+          ayahEnd.addEventListener("click", (e) => {
             if (suppressNextWordClick) return;
+            e.stopPropagation();
             openAyahActionSheet(item.surah!, item.ayahNumber!);
           });
         }
@@ -1854,8 +1847,9 @@ function renderFallbackFlowDom(data: MushafPageData): DocumentFragment {
     ayahEnd.className = "ayah-number";
     ayahEnd.textContent = `﴿${toArabicDigits(ay.ayah)}﴾`;
     attachLongPressHandlers(ayahEnd, ay.surah, ay.ayah);
-    ayahEnd.addEventListener("click", () => {
+    ayahEnd.addEventListener("click", (e) => {
       if (suppressNextWordClick) return;
+      e.stopPropagation();
       openAyahActionSheet(ay.surah, ay.ayah);
     });
     currentParagraph.appendChild(ayahEnd);
@@ -3316,6 +3310,7 @@ function setupSwipeNavigation(): void {
   let startX = 0;
   let startY = 0;
   let isHorizontalSwipe = false;
+  let movedDuringTouch = false;
 
   elMushafStage.addEventListener(
     "touchstart",
@@ -3324,6 +3319,7 @@ function setupSwipeNavigation(): void {
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       isHorizontalSwipe = false;
+      movedDuringTouch = false;
     },
     { passive: true }
   );
@@ -3334,6 +3330,9 @@ function setupSwipeNavigation(): void {
       if (!currentPage || e.touches.length !== 1) return;
       const dx = e.touches[0].clientX - startX;
       const dy = e.touches[0].clientY - startY;
+      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+        movedDuringTouch = true;
+      }
       if (!isHorizontalSwipe && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.4) {
         isHorizontalSwipe = true;
         elPageFrame.classList.add("is-swiping");
@@ -3363,6 +3362,12 @@ function setupSwipeNavigation(): void {
   elMushafStage.addEventListener(
     "touchend",
     (e) => {
+      if (isHorizontalSwipe || movedDuringTouch) {
+        suppressNextStageClick = true;
+        window.setTimeout(() => {
+          suppressNextStageClick = false;
+        }, 320);
+      }
       resetSwipeTransform();
       if (!currentPage || e.changedTouches.length !== 1) return;
       const dx = e.changedTouches[0].clientX - startX;
@@ -3500,10 +3505,6 @@ function bindEvents(): void {
     void toggleListening();
   });
 
-  elBtnFocusMode.addEventListener("click", () => {
-    closeDockMoreMenu();
-    setFocusMode(!isFocusMode);
-  });
   elBtnFocusExit.addEventListener("click", () => {
     setFocusMode(false);
   });
@@ -3563,24 +3564,7 @@ function bindEvents(): void {
   });
 
   elBtnHint.addEventListener("click", () => {
-    closeDockMoreMenu();
     triggerProgressiveHint();
-  });
-
-  elBtnDockMore.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const willOpen = elDockMoreMenu.classList.contains("hidden");
-    elDockMoreMenu.classList.toggle("hidden", !willOpen);
-    elBtnDockMore.setAttribute("aria-expanded", willOpen ? "true" : "false");
-  });
-
-  elBtnResetPage.addEventListener("click", () => {
-    closeDockMoreMenu();
-    resetHintCounter();
-    resetAnchorGuard();
-    resetPageRevealState();
-    renderWordStates();
-    showToast("تمت إعادة إخفاء الصفحة");
   });
 
   elBtnWeakPopoverResolve.addEventListener("click", () => {
@@ -3603,9 +3587,6 @@ function bindEvents(): void {
 
   document.addEventListener("click", (e) => {
     const target = e.target as HTMLElement | null;
-    if (!elDockMoreMenu.classList.contains("hidden") && !target?.closest("#dock-more-menu") && !target?.closest("#btn-dock-more")) {
-      closeDockMoreMenu();
-    }
     if (!elWeakWordPopover.classList.contains("hidden") && !target?.closest("#weak-word-popover") && !target?.closest(".weak-spot-word")) {
       closeWeakWordPopover();
     }
@@ -3905,7 +3886,6 @@ function bindEvents(): void {
   });
 
   elBtnMenuTest.addEventListener("click", () => {
-    closeDockMoreMenu();
     if (smartTest) {
       elTestFrom.value = String(smartTest.from);
       elTestTo.value = String(smartTest.to);
@@ -4259,10 +4239,16 @@ function bindEvents(): void {
     }
   });
   elMushafStage.addEventListener("click", (e) => {
-    if (!elPageScrubber.classList.contains("is-open")) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest("#footer-page-num") || target?.closest("#page-scrubber")) return;
-    setScrubberOpen(false);
+    if (elPageScrubber.classList.contains("is-open")) {
+      if (target?.closest("#footer-page-num") || target?.closest("#page-scrubber")) return;
+      setScrubberOpen(false);
+      return;
+    }
+    if (suppressNextWordClick || suppressNextStageClick) return;
+    if (!elWeakWordPopover.classList.contains("hidden")) return;
+    if (target?.closest("#footer-page-num, #page-scrubber, .ayah-number, button, a, input")) return;
+    setFocusMode(!isFocusMode);
   });
 
   setupSheetDragDismiss();
