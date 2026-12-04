@@ -67,6 +67,12 @@
         </div>
       </header>
 
+      <div id="mode-switcher" class="mode-switcher" role="tablist" aria-label="أوضاع التطبيق">
+        <button id="btn-mode-recite" class="mode-tab-btn is-active" type="button" role="tab" aria-selected="true" data-app-mode="recite">تسميع</button>
+        <button id="btn-mode-listen" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-app-mode="listen">تلاوة</button>
+        <button id="btn-mode-test" class="mode-tab-btn" type="button" role="tab" aria-selected="false" data-app-mode="test">اختبار</button>
+      </div>
+
       <div id="test-active-bar" class="test-active-bar hidden" role="region" aria-label="شريط وضع الاختبار الذكي">
         <div class="test-bar-main">
           <div class="test-bar-top-row">
@@ -155,19 +161,18 @@
             <path d="M5 10a7 7 0 0 0 14 0" />
             <line x1="12" y1="17" x2="12" y2="21" />
           </svg>
+          <svg class="focus-play-svg hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <polygon points="7 4 20 12 7 20 7 4" />
+          </svg>
+          <svg class="focus-pause-svg hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
           <span id="focus-mic-wave" class="mic-wave focus-mic-wave" aria-hidden="true">
             <span class="wave-bar"></span>
             <span class="wave-bar"></span>
             <span class="wave-bar"></span>
           </span>
-        </button>
-        <button id="btn-focus-exit" class="focus-pill-btn" type="button" aria-label="إظهار الأشرطة" title="إظهار الأشرطة">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="4 14 10 14 10 20" />
-            <polyline points="20 10 14 10 14 4" />
-            <line x1="14" y1="10" x2="21" y2="3" />
-            <line x1="3" y1="21" x2="10" y2="14" />
-          </svg>
         </button>
       </div>
 
@@ -195,12 +200,18 @@
         <button id="btn-weak-summary-close" class="weak-summary-close-btn" type="button" aria-label="إغلاق">✕</button>
       </div>
 
+      <div id="listen-reciter-menu" class="listen-reciter-menu hidden" role="menu" aria-label="اختيار القارئ">
+        <button type="button" class="reciter-menu-item is-selected" role="menuitemradio" aria-checked="true" data-listen-reciter="Husary_64kbps">الشيخ محمود خليل الحصري</button>
+        <button type="button" class="reciter-menu-item" role="menuitemradio" aria-checked="false" data-listen-reciter="Minshawy_Murattal_128kbps">الشيخ محمد صديق المنشاوي</button>
+        <button type="button" class="reciter-menu-item" role="menuitemradio" aria-checked="false" data-listen-reciter="Alafasy_64kbps">الشيخ مشاري العفاسي</button>
+      </div>
+
       <nav class="bottom-dock" aria-label="أدوات المراجعة">
         <div class="dock-progress-line" aria-hidden="true">
           <div id="progress-fill"></div>
         </div>
 
-        <button id="btn-hint" class="dock-action-btn dock-hint-btn" type="button" aria-label="تلميح" title="تلميح: ضغطة كلمة، ضغطتان كلمتان، ثلاث الآية">
+        <button id="btn-hint" class="dock-action-btn dock-hint-btn dock-recite-only" type="button" aria-label="تلميح" title="تلميح: ضغطة كلمة، ضغطتان كلمتان، ثلاث الآية">
           <span class="dock-action-row">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M9 18h6" />
@@ -216,7 +227,22 @@
           </span>
         </button>
 
-        <button id="btn-mic" class="mic-btn" type="button" aria-label="بدء التلاوة">
+        <div id="listen-nav-group" class="listen-nav-group dock-listen-only hidden">
+          <button id="btn-listen-prev" class="dock-icon-mini-btn" type="button" aria-label="الآية السابقة" title="الآية السابقة">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="5 4 15 12 5 20 5 4" />
+              <line x1="19" y1="5" x2="19" y2="19" />
+            </svg>
+          </button>
+          <button id="btn-listen-next" class="dock-icon-mini-btn" type="button" aria-label="الآية التالية" title="الآية التالية">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="19 20 9 12 19 4 19 20" />
+              <line x1="5" y1="19" x2="5" y2="5" />
+            </svg>
+          </button>
+        </div>
+
+        <button id="btn-mic" class="mic-btn dock-recite-only" type="button" aria-label="بدء التلاوة">
           <span id="mic-ring" class="mic-ring"></span>
           <span class="mic-ring-outer" aria-hidden="true"></span>
           <svg id="mic-icon" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -232,19 +258,29 @@
           </span>
         </button>
 
-        <button id="btn-menu-test" class="dock-action-btn dock-test-btn" type="button" aria-label="وضع الاختبار الذكي" title="وضع الاختبار الذكي">
-          <span class="dock-action-row">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
-              <rect x="9" y="3" width="6" height="4" rx="1" />
-              <path d="M9 14l2 2 4-4" />
-            </svg>
-            <span class="dock-action-label">اختبار</span>
-          </span>
+        <button id="btn-listen-play" class="mic-btn listen-play-btn dock-listen-only hidden" type="button" aria-label="تشغيل التلاوة" title="تشغيل أو إيقاف التلاوة">
+          <svg id="listen-play-icon" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true">
+            <polygon points="7 4 20 12 7 20 7 4" />
+          </svg>
+          <svg id="listen-pause-icon" class="hidden" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1.2" />
+            <rect x="14" y="4" width="4" height="16" rx="1.2" />
+          </svg>
         </button>
+
+        <span id="dock-progress-pill" class="dock-progress-pill dock-recite-only" aria-live="polite">٠٪</span>
 
         <button id="btn-dock-end-test" class="dock-action-btn dock-end-test-btn hidden" type="button" aria-label="إنهاء الاختبار" title="إنهاء الاختبار">
           <span class="dock-action-label">إنهاء</span>
+        </button>
+
+        <button id="btn-listen-reciter" class="dock-action-btn dock-reciter-btn dock-listen-only hidden" type="button" aria-label="اختيار القارئ" aria-haspopup="menu" aria-expanded="false" title="تغيير القارئ">
+          <span class="dock-action-row">
+            <span id="listen-reciter-name" class="dock-action-label">الحصري</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 15l6-6 6 6" />
+            </svg>
+          </span>
         </button>
       </nav>
     </div>
