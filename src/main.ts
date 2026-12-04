@@ -335,7 +335,10 @@ const elBtnReviewed = $<HTMLButtonElement>("btn-reviewed");
 const elIndexWeakBadge = $<HTMLSpanElement>("index-weak-badge");
 const elTestActiveBar = $<HTMLDivElement>("test-active-bar");
 const elTestActiveLabel = $<HTMLSpanElement>("test-active-label");
-const elBtnTestBarEnd = $<HTMLButtonElement>("btn-test-bar-end");
+const elTestPassCount = $<HTMLSpanElement>("test-pass-count");
+const elTestFailCount = $<HTMLSpanElement>("test-fail-count");
+const elTestSpotsTrack = $<HTMLDivElement>("test-spots-track");
+const elBtnTestSkipSpot = $<HTMLButtonElement>("btn-test-skip-spot");
 
 const elBtnHint = $<HTMLButtonElement>("btn-hint");
 const elHintDots = Array.from(document.querySelectorAll<HTMLSpanElement>("#hint-dots .hint-dot"));
@@ -385,6 +388,9 @@ const elSummaryDuration = $<HTMLSpanElement>("summary-duration");
 const elSummaryAccuracy = $<HTMLSpanElement>("summary-accuracy");
 const elSummaryScope = $<HTMLSpanElement>("summary-scope");
 const elSummaryScopeLabel = $<HTMLSpanElement>("summary-scope-label");
+const elSummaryTestSection = $<HTMLDivElement>("summary-test-section");
+const elSummaryTestScore = $<HTMLDivElement>("summary-test-score");
+const elSummaryTestSpots = $<HTMLDivElement>("summary-test-spots");
 const elSummaryErrorGroups = $<HTMLDivElement>("summary-error-groups");
 const elSummaryMistakesList = $<HTMLDivElement>("summary-mistakes-list");
 const elBtnSummaryReviewWeak = $<HTMLButtonElement>("btn-summary-review-weak");
@@ -450,7 +456,6 @@ let renderVersion = 0;
 let isFocusMode = false;
 let hintLevel = 0;
 let activePopoverWeakKey: string | null = null;
-let testRandomQuestionCount = 0;
 
 // Search Index State (lazy-built in memory, 100% offline)
 interface SearchableAyah {
@@ -472,10 +477,35 @@ let ayahAudio: HTMLAudioElement | null = null;
 let ayahRepeatTarget = 1;
 let ayahRepeatPlayed = 0;
 
-// Test & Session State
+// Smart Test & Session State
+interface SmartTestSpot {
+  surah: number;
+  ayah: number;
+  surahNameUi: string;
+  page: number;
+  promptWordKeys: string[];
+  targetAyahKeys: string[]; // starting ayah + N ayahs after
+  targetEndWordKey: string;
+  ayahsReached: Set<string>;
+  mistakesCount: number;
+  hintsUsed: number;
+  status: "pending" | "current" | "passed" | "failed";
+}
+
+interface SmartTestSession {
+  from: number;
+  to: number;
+  spotsCount: number;
+  ayahsAfter: number;
+  spots: SmartTestSpot[];
+  currentIndex: number;
+  advancing: boolean;
+}
+
 let testRange: { from: number; to: number; mode: TestMode } | null = null;
-let selectedTestMode: TestMode = "sequential";
-let lastRandomAyahKey: string | null = null;
+let smartTest: SmartTestSession | null = null;
+let selectedTestSpotsCount = 5;
+let selectedTestAyahsAfter = 5;
 
 interface ActiveSession {
   startedAt: number;
@@ -1492,30 +1522,48 @@ function staggerWeakSpotsOnPage(): void {
 }
 
 function updateTestChrome(): void {
-  const inTest = Boolean(testRange);
+  const inTest = Boolean(smartTest);
   elBtnToggleMode.disabled = inTest;
   elBtnToggleMode.setAttribute("aria-disabled", inTest ? "true" : "false");
   document.querySelectorAll<HTMLButtonElement>("#hide-mode-selector .seg-btn").forEach((btn) => {
     btn.disabled = inTest;
   });
 
-  if (!testRange) {
+  if (!smartTest) {
     elTestActiveBar.classList.add("hidden");
     elBtnDockMore.classList.remove("hidden");
     elBtnDockEndTest.classList.add("hidden");
     return;
   }
-  const totalPages = Math.max(1, testRange.to - testRange.from + 1);
-  const curPageNum = currentPage?.pageNumber ?? testRange.from;
-  const currentStep =
-    testRange.mode === "random"
-      ? Math.max(1, testRandomQuestionCount)
-      : Math.max(1, Math.min(totalPages, curPageNum - testRange.from + 1));
-  const totalLabel =
-    testRange.mode === "random"
-      ? `سؤال ${toArabicDigits(currentStep)}`
-      : `${toArabicDigits(currentStep)}/${toArabicDigits(totalPages)}`;
-  elTestActiveLabel.textContent = `اختبار · ${totalLabel}`;
+
+  const curSpot = smartTest.spots[smartTest.currentIndex];
+  const passed = smartTest.spots.filter((s) => s.status === "passed").length;
+  const failed = smartTest.spots.filter((s) => s.status === "failed").length;
+  const totalSpots = smartTest.spots.length;
+  const reachedCount = curSpot ? Math.min(curSpot.targetAyahKeys.length, curSpot.ayahsReached.size) : 0;
+  const targetCount = curSpot ? curSpot.targetAyahKeys.length : smartTest.ayahsAfter;
+
+  elTestActiveLabel.textContent = `موضع ${toArabicDigits(smartTest.currentIndex + 1)}/${toArabicDigits(totalSpots)} · آية ${toArabicDigits(reachedCount)}/${toArabicDigits(targetCount)}`;
+  elTestPassCount.textContent = `✓ ${toArabicDigits(passed)}`;
+  elTestFailCount.textContent = `✗ ${toArabicDigits(failed)}`;
+
+  elTestSpotsTrack.innerHTML = smartTest.spots
+    .map((s) => {
+      const cls =
+        s.status === "passed"
+          ? "test-spot-seg is-passed"
+          : s.status === "failed"
+            ? "test-spot-seg is-failed"
+            : s.status === "current"
+              ? "test-spot-seg is-current"
+              : "test-spot-seg";
+      return `<span class="${cls}"></span>`;
+    })
+    .join("");
+
+  elBtnTestSkipSpot.textContent =
+    smartTest.currentIndex >= totalSpots - 1 ? "إنهاء" : "تخطّي";
+
   elTestActiveBar.classList.remove("hidden");
   closeDockMoreMenu();
   elBtnDockMore.classList.add("hidden");
@@ -2235,6 +2283,10 @@ function revealUpToWord(
     );
     activeEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 
+    if (smartTest && !smartTest.advancing) {
+      handleSmartTestWordReached(surah, ayah, targetKey);
+    }
+
     // In memorization mode on multi-surah pages, smoothly advance session to the next surah on the same page
     if (tilawa.isListening && tilawa.mode === "memorization" && currentPage) {
       const memSurah = tilawa.memorizationSurah;
@@ -2272,6 +2324,12 @@ function revealNextWords(count: number): void {
 
 function triggerProgressiveHint(): void {
   if (!currentPage) return;
+  if (smartTest) {
+    const curSpot = smartTest.spots[smartTest.currentIndex];
+    if (curSpot && curSpot.status === "current") {
+      curSpot.hintsUsed += 1;
+    }
+  }
   if (hintLevel === 0) {
     setHintLevel(1);
     revealNextWords(1);
@@ -2307,7 +2365,7 @@ function revealCurrentAyah(): void {
   renderWordStates();
 }
 
-function showSessionSummary(session: ActiveSession, title: string): void {
+function showSessionSummary(session: ActiveSession, title: string, completedTest?: SmartTestSession | null): void {
   const elapsedMs = Math.max(1000, Date.now() - session.startedAt);
   const wordsCount = session.wordsReached.size;
   const mistakesCount = session.mistakes.length;
@@ -2331,6 +2389,53 @@ function showSessionSummary(session: ActiveSession, title: string): void {
   }
 
   // Group mistakes by errorClass
+  if (completedTest && completedTest.spots.length > 0) {
+    const passedSpots = completedTest.spots.filter((s) => s.status === "passed").length;
+    const failedSpots = completedTest.spots.filter((s) => s.status === "failed").length;
+    const totalSpots = completedTest.spots.length;
+    elSummaryTestScore.innerHTML = `
+      <span>اجتزت ${toArabicDigits(passedSpots)} من ${toArabicDigits(totalSpots)} مواضع</span>
+      <span class="test-score-pills">
+        <span class="test-score-pass">✓ ${toArabicDigits(passedSpots)}</span>
+        <span class="test-score-fail">✗ ${toArabicDigits(failedSpots)}</span>
+      </span>
+    `;
+    elSummaryTestSpots.innerHTML = "";
+    const tFrag = document.createDocumentFragment();
+    completedTest.spots.forEach((sp, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "summary-mistake-row";
+      const isPass = sp.status === "passed";
+      const badgeText = isPass ? "اجتياز ✓" : "إخفاق ✗";
+      const badgeCls = isPass ? "test-spot-badge-pass" : "test-spot-badge-fail";
+      const detail =
+        sp.mistakesCount > 0
+          ? `${toArabicDigits(sp.mistakesCount)} ملاحظة`
+          : sp.hintsUsed > 0
+            ? `${toArabicDigits(sp.hintsUsed)} تلميح`
+            : sp.status === "passed"
+              ? "تلاوة متقنة"
+              : "لم يُكمل";
+      btn.innerHTML = `
+        <div class="weak-word-line">
+          <span class="weak-meta">${toArabicDigits(i + 1)}. ${sp.surahNameUi} · آية ${toArabicDigits(sp.ayah)} (ص ${toArabicDigits(sp.page)})</span>
+          <span class="${badgeCls}">${badgeText}</span>
+        </div>
+        <span class="weak-meta">${detail}</span>
+      `;
+      btn.addEventListener("click", () => {
+        closeModal(elModalSummary);
+        jumpToWordAndPulse(sp.page, sp.promptWordKeys[0], true);
+      });
+      tFrag.appendChild(btn);
+    });
+    elSummaryTestSpots.appendChild(tFrag);
+    elSummaryTestSection.classList.remove("hidden");
+  } else {
+    elSummaryTestSection.classList.add("hidden");
+  }
+
   elSummaryErrorGroups.innerHTML = "";
   pendingSummaryWeakKeys = [];
   if (mistakesCount > 0) {
@@ -2400,40 +2505,100 @@ function showSessionSummary(session: ActiveSession, title: string): void {
   openModal(elModalSummary);
 }
 
-function pickRandomPromptInRange(from: number, to: number): boolean {
-  if (!repo) return false;
-  const candidates: PageAyah[] = [];
-  for (let p = from; p <= to; p++) {
+function buildSmartTestSpots(from: number, to: number, spotsCount: number, ayahsAfter: number): SmartTestSpot[] {
+  if (!repo) return [];
+  // Collect ordered unique ayahs across the selected range (plus lookahead pages for the N ayahs after)
+  const allAyahs: Array<{ surah: number; ayah: number; surahNameUi: string; page: number; wordKeys: string[] }> = [];
+  const ayahIndexByKey = new Map<string, number>();
+
+  const maxScanPage = Math.min(604, to + 3);
+  for (let p = from; p <= maxScanPage; p++) {
     const data = repo.pages.get(p);
     if (!data) continue;
     for (const ay of data.ayahs) {
-      if (ay.words.length >= 2) {
-        candidates.push(ay);
+      const aKey = `${ay.surah}:${ay.ayah}`;
+      const existingIdx = ayahIndexByKey.get(aKey);
+      if (existingIdx !== undefined) {
+        for (const w of ay.words) allAyahs[existingIdx].wordKeys.push(w.key);
+      } else {
+        ayahIndexByKey.set(aKey, allAyahs.length);
+        allAyahs.push({
+          surah: ay.surah,
+          ayah: ay.ayah,
+          surahNameUi: cleanSurahNameUi(ay.surahName),
+          page: p,
+          wordKeys: ay.words.map((w) => w.key),
+        });
       }
     }
   }
-  if (candidates.length === 0) return false;
 
-  let chosen = candidates[Math.floor(Math.random() * candidates.length)];
-  if (candidates.length > 1) {
-    for (let tries = 0; tries < 6; tries++) {
-      const key = `${chosen.surah}:${chosen.ayah}`;
-      if (key !== lastRandomAyahKey) break;
-      chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  // Eligible starting ayahs strictly inside [from..to] with >= 2 words
+  const eligibleIndices: number[] = [];
+  for (let i = 0; i < allAyahs.length; i++) {
+    if (allAyahs[i].page >= from && allAyahs[i].page <= to && allAyahs[i].wordKeys.length >= 2) {
+      eligibleIndices.push(i);
     }
   }
-  lastRandomAyahKey = `${chosen.surah}:${chosen.ayah}`;
+  if (eligibleIndices.length === 0) return [];
 
-  applyHideMode("all", false);
-  renderPage(chosen.page, false);
-
-  const promptWords = chosen.words.slice(0, Math.min(2, chosen.words.length));
-  for (const w of promptWords) {
-    revealedKeys.add(w.key);
+  const actualCount = Math.min(spotsCount, eligibleIndices.length);
+  const chosenIndices: number[] = [];
+  // Stratified selection across the range so spots cover the whole Surah / Juz evenly
+  for (let b = 0; b < actualCount; b++) {
+    const lo = Math.floor((b * eligibleIndices.length) / actualCount);
+    const hi = Math.max(lo + 1, Math.floor(((b + 1) * eligibleIndices.length) / actualCount));
+    const pick = lo + Math.floor(Math.random() * (hi - lo));
+    chosenIndices.push(eligibleIndices[pick]);
   }
-  const focusKey = promptWords[promptWords.length - 1]?.key ?? null;
+
+  return chosenIndices.map((startIdx, idx) => {
+    const startAy = allAyahs[startIdx];
+    const promptCount = startAy.wordKeys.length >= 5 ? 3 : Math.min(2, startAy.wordKeys.length);
+    const promptWordKeys = startAy.wordKeys.slice(0, promptCount);
+    const endIdx = Math.min(allAyahs.length - 1, startIdx + ayahsAfter);
+    const targetSlice = allAyahs.slice(startIdx, endIdx + 1);
+    const targetAyahKeys = targetSlice.map((a) => `${a.surah}:${a.ayah}`);
+    const lastAy = targetSlice[targetSlice.length - 1];
+    const targetEndWordKey = lastAy.wordKeys[lastAy.wordKeys.length - 1] ?? startAy.wordKeys[startAy.wordKeys.length - 1];
+
+    return {
+      surah: startAy.surah,
+      ayah: startAy.ayah,
+      surahNameUi: startAy.surahNameUi,
+      page: startAy.page,
+      promptWordKeys,
+      targetAyahKeys,
+      targetEndWordKey,
+      ayahsReached: new Set<string>(),
+      mistakesCount: 0,
+      hintsUsed: 0,
+      status: idx === 0 ? "current" : "pending",
+    };
+  });
+}
+
+function presentSmartTestSpot(index: number): void {
+  if (!smartTest) return;
+  const spot = smartTest.spots[index];
+  if (!spot) return;
+
+  smartTest.currentIndex = index;
+  smartTest.advancing = false;
+  spot.status = "current";
+
+  const wasListening = tilawa.isListening;
+  resetAnchorGuard();
+  applyHideMode("all", false);
+  renderPage(spot.page, false);
+
+  for (const k of spot.promptWordKeys) {
+    revealedKeys.add(k);
+  }
+  const focusKey = spot.promptWordKeys[spot.promptWordKeys.length - 1] ?? null;
   activeWordKey = focusKey;
   renderWordStates();
+  updateTestChrome();
 
   if (focusKey) {
     requestAnimationFrame(() => {
@@ -2447,9 +2612,60 @@ function pickRandomPromptInRange(from: number, to: number): boolean {
     });
   }
 
-  const surahUi = cleanSurahNameUi(chosen.surahName);
-  showToast(`أكمل من ${surahUi} — آية ${toArabicDigits(chosen.ayah)}`);
-  return true;
+  showToast(
+    `الموضع ${toArabicDigits(index + 1)}/${toArabicDigits(smartTest.spots.length)}: أكمل من ${spot.surahNameUi} آية ${toArabicDigits(spot.ayah)}`
+  );
+
+  if (wasListening) {
+    void startListeningSession();
+  }
+}
+
+let finishActiveTestCallback: (() => void) | null = null;
+
+function completeCurrentSmartSpot(passed: boolean, toastMsg: string): void {
+  if (!smartTest || smartTest.advancing) return;
+  const spot = smartTest.spots[smartTest.currentIndex];
+  if (!spot) return;
+
+  smartTest.advancing = true;
+  spot.status = passed ? "passed" : "failed";
+  updateTestChrome();
+  showToast(toastMsg, !passed);
+
+  const nextIdx = smartTest.currentIndex + 1;
+  window.setTimeout(() => {
+    if (!smartTest) return;
+    if (nextIdx < smartTest.spots.length) {
+      presentSmartTestSpot(nextIdx);
+    } else {
+      finishActiveTestCallback?.();
+    }
+  }, 950);
+}
+
+function handleSmartTestWordReached(surah: number, ayah: number, targetKey: string): void {
+  if (!smartTest || smartTest.advancing) return;
+  const spot = smartTest.spots[smartTest.currentIndex];
+  if (!spot || spot.status !== "current") return;
+
+  const ayKey = `${surah}:${ayah}`;
+  if (spot.targetAyahKeys.includes(ayKey)) {
+    spot.ayahsReached.add(ayKey);
+    updateTestChrome();
+  }
+
+  const reachedEnd =
+    targetKey === spot.targetEndWordKey ||
+    spot.ayahsReached.size >= spot.targetAyahKeys.length;
+
+  if (reachedEnd) {
+    const passed = spot.mistakesCount === 0 && spot.hintsUsed === 0;
+    const msg = passed
+      ? `✓ اجتزت الموضع ${toArabicDigits(smartTest.currentIndex + 1)} بنجاح`
+      : `انتهى الموضع ${toArabicDigits(smartTest.currentIndex + 1)} — توجد ملاحظات`;
+    completeCurrentSmartSpot(passed, msg);
+  }
 }
 
 async function requestWakeLock(): Promise<void> {
@@ -2593,6 +2809,12 @@ async function startListeningSession(): Promise<void> {
       mistakesByWordKey.set(mistake.wordKey, mistake);
       if (activeSession && !activeSession.mistakes.some((m) => m.id === mistake.id)) {
         activeSession.mistakes.push(mistake);
+      }
+      if (smartTest) {
+        const curSpot = smartTest.spots[smartTest.currentIndex];
+        if (curSpot && curSpot.status === "current") {
+          curSpot.mistakesCount += 1;
+        }
       }
       // تجاوز مقطع: نوقف المؤشر عند أول كلمة متجاوَزة بدل أن يتبعك إلى ما بعدها
       if (mistake.errorClass === "skipped_passage") {
@@ -3597,28 +3819,29 @@ function bindEvents(): void {
   });
   applyLayout(settings.layout);
 
-  // ===== وضع الاختبار (متتابع + موضع عشوائي) =====
+  // ===== وضع الاختبار الذكي =====
   const elTestFrom = $<HTMLInputElement>("test-from");
   const elTestTo = $<HTMLInputElement>("test-to");
   const elTestInfo = $<HTMLDivElement>("test-info");
-  const elTestModeHint = $<HTMLDivElement>("test-mode-hint");
-  const elTestNextRandom = $<HTMLButtonElement>("btn-test-next-random");
   const elTestStop = $<HTMLButtonElement>("btn-test-stop");
 
-  const updateTestModeUi = (mode: TestMode) => {
-    selectedTestMode = mode;
-    document.querySelectorAll<HTMLButtonElement>("#test-mode-selector .seg-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.testMode === mode);
-    });
-    elTestModeHint.textContent =
-      mode === "random"
-        ? "يختار آية عشوائية داخل النطاق ويُظهر أول كلمتين فقط لتُكمل من حفظك."
-        : "يبدأ التسميع من أول صفحة في النطاق مع إخفاء جميع الكلمات وتقييد التصفح داخل النطاق.";
-  };
-
-  document.querySelectorAll<HTMLButtonElement>("#test-mode-selector .seg-btn").forEach((btn) => {
+  document.querySelectorAll<HTMLButtonElement>("#test-spots-selector .seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      updateTestModeUi(btn.dataset.testMode === "random" ? "random" : "sequential");
+      const val = Number(btn.dataset.spots);
+      selectedTestSpotsCount = val === 3 || val === 5 || val === 7 || val === 10 ? val : 5;
+      document.querySelectorAll<HTMLButtonElement>("#test-spots-selector .seg-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.spots) === selectedTestSpotsCount);
+      });
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("#test-ayahs-selector .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = Number(btn.dataset.ayahs);
+      selectedTestAyahsAfter = val === 5 || val === 7 || val === 10 ? val : 5;
+      document.querySelectorAll<HTMLButtonElement>("#test-ayahs-selector .seg-btn").forEach((b) => {
+        b.classList.toggle("active", Number(b.dataset.ayahs) === selectedTestAyahsAfter);
+      });
     });
   });
 
@@ -3643,15 +3866,23 @@ function bindEvents(): void {
 
   elBtnMenuTest.addEventListener("click", () => {
     closeDockMoreMenu();
-    const p = currentPage?.pageNumber ?? 1;
-    elTestFrom.value = String(testRange?.from ?? p);
-    elTestTo.value = String(testRange?.to ?? p);
-    updateTestModeUi(testRange?.mode ?? selectedTestMode);
-    elTestInfo.textContent = testRange
-      ? `الاختبار يعمل الآن (${testRange.mode === "random" ? "موضع عشوائي" : "متتابع"}) على الصفحات ${toArabicDigits(testRange.from)} – ${toArabicDigits(testRange.to)}`
-      : "اختر نوع الاختبار والنطاق ثم ابدأ. خارج وضع الاختبار يبقى التتبع الحر كما هو.";
-    elTestNextRandom.classList.toggle("hidden", !(testRange && testRange.mode === "random"));
-    elTestStop.classList.toggle("hidden", !testRange);
+    if (smartTest) {
+      elTestFrom.value = String(smartTest.from);
+      elTestTo.value = String(smartTest.to);
+    } else {
+      const surahName = currentPage?.surahs[0]?.name;
+      const surahRange = surahName ? pagesWhere((d) => d.surahs.some((s) => s.name === surahName)) : null;
+      const juzRange = currentPage ? pagesWhere((d) => d.juz === currentPage!.juz) : null;
+      const defaultRange =
+        surahRange && surahRange[1] > surahRange[0]
+          ? surahRange
+          : juzRange ?? [currentPage?.pageNumber ?? 1, Math.min(604, (currentPage?.pageNumber ?? 1) + 4)];
+      fillRange(defaultRange);
+    }
+    elTestInfo.textContent = smartTest
+      ? `الاختبار الذكي قيد التنفيذ (${toArabicDigits(smartTest.spots.length)} مواضع · ${toArabicDigits(smartTest.ayahsAfter)} آيات لكل موضع) على الصفحات ${toArabicDigits(smartTest.from)} – ${toArabicDigits(smartTest.to)}`
+      : "اختر سورة أو جزءاً أو نطاق صفحات، ثم حدد عدد المواضع والآيات المطلوبة لكل موضع.";
+    elTestStop.classList.toggle("hidden", !smartTest);
     openModal(elModalTest);
   });
 
@@ -3660,10 +3891,6 @@ function bindEvents(): void {
     if (e.target === elModalTest) closeTest();
   });
 
-  $<HTMLButtonElement>("test-fill-page").addEventListener("click", () => {
-    const p = currentPage?.pageNumber ?? 1;
-    fillRange([p, p]);
-  });
   $<HTMLButtonElement>("test-fill-surah").addEventListener("click", () => {
     const name = currentPage?.surahs[0]?.name;
     fillRange(pagesWhere((d) => d.surahs.some((s) => s.name === name)));
@@ -3673,15 +3900,56 @@ function bindEvents(): void {
     fillRange(pagesWhere((d) => d.juz === juz));
   });
 
+  const endActiveTest = () => {
+    const finishedSession = activeSession;
+    const finishedTest = smartTest;
+    if (finishedTest) {
+      for (const sp of finishedTest.spots) {
+        if (sp.status === "current" || sp.status === "pending") {
+          sp.status = "failed";
+        }
+      }
+    }
+    testRange = null;
+    smartTest = null;
+    activeSession = null;
+    updateTestChrome();
+    closeTest();
+    if (tilawa.isListening) {
+      void stopListening(true);
+    }
+    if (currentPage) void navigateToPage(currentPage.pageNumber);
+    if (finishedSession) {
+      showSessionSummary(finishedSession, "تقرير الاختبار الذكي", finishedTest);
+    }
+  };
+  finishActiveTestCallback = endActiveTest;
+
   $<HTMLButtonElement>("btn-test-start").addEventListener("click", () => {
     let from = Number(elTestFrom.value);
     let to = Number(elTestTo.value);
     if (!(from >= 1 && from <= 604 && to >= 1 && to <= 604)) {
-      showToast("أدخل أرقام صفحات بين 1 و 604", true);
+      showToast("أدخل أرقام صفحات بين ١ و ٦٠٤", true);
       return;
     }
     if (from > to) [from, to] = [to, from];
-    testRange = { from, to, mode: selectedTestMode };
+
+    const spots = buildSmartTestSpots(from, to, selectedTestSpotsCount, selectedTestAyahsAfter);
+    if (spots.length === 0) {
+      showToast("لم يُعثر على آيات كافية في هذا النطاق", true);
+      return;
+    }
+
+    testRange = { from, to: Math.min(604, to + 3), mode: "random" };
+    smartTest = {
+      from,
+      to,
+      spotsCount: spots.length,
+      ayahsAfter: selectedTestAyahsAfter,
+      spots,
+      currentIndex: 0,
+      advancing: false,
+    };
     activeSession = {
       startedAt: Date.now(),
       pagesTouched: new Set<number>(),
@@ -3691,47 +3959,21 @@ function bindEvents(): void {
       weakPromoted: new Set<string>(),
       isTest: true,
     };
-    testRandomQuestionCount = 1;
-    updateTestChrome();
-    closeTest();
 
-    if (selectedTestMode === "random") {
-      if (!pickRandomPromptInRange(from, to)) {
-        applyHideMode("all", true);
-        void navigateToPage(from);
-      }
-    } else {
-      applyHideMode("all", true);
-      void navigateToPage(from);
-      showToast(`بدأ الاختبار: الصفحات ${toArabicDigits(from)} – ${toArabicDigits(to)}`);
-    }
+    closeTest();
+    presentSmartTestSpot(0);
   });
 
-  elTestNextRandom.addEventListener("click", () => {
-    if (!testRange) return;
-    testRandomQuestionCount += 1;
-    updateTestChrome();
-    closeTest();
-    pickRandomPromptInRange(testRange.from, testRange.to);
+  elBtnTestSkipSpot.addEventListener("click", () => {
+    if (!smartTest || smartTest.advancing) return;
+    if (smartTest.currentIndex >= smartTest.spots.length - 1) {
+      endActiveTest();
+      return;
+    }
+    completeCurrentSmartSpot(false, `تم تخطّي الموضع ${toArabicDigits(smartTest.currentIndex + 1)}`);
   });
 
-  const endActiveTest = () => {
-    const finishedSession = activeSession;
-    testRange = null;
-    activeSession = null;
-    testRandomQuestionCount = 0;
-    updateTestChrome();
-    closeTest();
-    if (tilawa.isListening) {
-      void stopListening(true);
-    }
-    if (currentPage) void navigateToPage(currentPage.pageNumber);
-    if (finishedSession) {
-      showSessionSummary(finishedSession, "تقرير الاختبار");
-    }
-  };
   elTestStop.addEventListener("click", endActiveTest);
-  elBtnTestBarEnd.addEventListener("click", endActiveTest);
   elBtnDockEndTest.addEventListener("click", endActiveTest);
 
   // ===== بطاقة ملخص الجلسة =====
