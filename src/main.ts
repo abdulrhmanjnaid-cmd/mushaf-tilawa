@@ -14,6 +14,7 @@ import { TilawaController, formatTilawaError, translateErrorClass } from "./tila
 import type {
   AppSettings,
   HideMode,
+  HideStyle,
   MistakeItem,
   ModelTier,
   MushafLine,
@@ -37,6 +38,7 @@ const MAX_TAFSIR_CACHE = 120;
 const DEFAULT_SETTINGS: AppSettings = {
   theme: "paper",
   hideMode: "all",
+  hideStyle: "blocks",
   fontSize: 24,
   showMistakes: true,
   lockToCurrentPage: false,
@@ -74,6 +76,10 @@ function loadSettings(): AppSettings {
     return {
       theme: parsed.theme === "dark" || parsed.theme === "light" ? parsed.theme : "paper",
       hideMode: parsed.hideMode === "none" ? "none" : "all",
+      hideStyle:
+        parsed.hideStyle === "dots" || parsed.hideStyle === "first-letter"
+          ? parsed.hideStyle
+          : "blocks",
       fontSize:
         typeof parsed.fontSize === "number" ? Math.min(46, Math.max(17, parsed.fontSize)) : 24,
       showMistakes: typeof parsed.showMistakes === "boolean" ? parsed.showMistakes : true,
@@ -250,7 +256,6 @@ const elStatusChipText = $<HTMLSpanElement>("status-chip-text");
 const elStatusChipDots = $<HTMLSpanElement>("status-chip-dots");
 const elStatusChipDotItems = Array.from(elStatusChipDots.querySelectorAll<HTMLSpanElement>(".chip-dot"));
 const elProgressCounter = $<HTMLSpanElement>("progress-counter");
-const elMistakeBadge = $<HTMLButtonElement>("mistake-badge");
 const elDownloadBanner = $<HTMLDivElement>("download-banner");
 const elDownloadLabel = $<HTMLSpanElement>("download-label");
 const elDownloadPct = $<HTMLSpanElement>("download-pct");
@@ -330,13 +335,30 @@ const elScrubberStepNext = $<HTMLButtonElement>("scrubber-step-next");
 const elMicWaveBars = Array.from(document.querySelectorAll<HTMLSpanElement>("#mic-wave .wave-bar"));
 const elBtnReviewed = $<HTMLButtonElement>("btn-reviewed");
 
-const elBtnRevealWord = $<HTMLButtonElement>("btn-reveal-word");
-const elBtnRevealAyah = $<HTMLButtonElement>("btn-reveal-ayah");
+const elIndexWeakBadge = $<HTMLSpanElement>("index-weak-badge");
+const elTestActiveBar = $<HTMLDivElement>("test-active-bar");
+const elTestActiveLabel = $<HTMLSpanElement>("test-active-label");
+const elBtnTestBarEnd = $<HTMLButtonElement>("btn-test-bar-end");
+
+const elBtnHint = $<HTMLButtonElement>("btn-hint");
+const elHintDots = Array.from(document.querySelectorAll<HTMLSpanElement>("#hint-dots .hint-dot"));
 const elBtnMic = $<HTMLButtonElement>("btn-mic");
 const elMicRing = $<HTMLSpanElement>("mic-ring");
+const elBtnDockMore = $<HTMLButtonElement>("btn-dock-more");
+const elBtnDockEndTest = $<HTMLButtonElement>("btn-dock-end-test");
+const elDockMoreMenu = $<HTMLDivElement>("dock-more-menu");
+const elBtnMenuTest = $<HTMLButtonElement>("btn-menu-test");
 const elBtnToggleMode = $<HTMLButtonElement>("btn-toggle-mode");
-const elModeLabel = $<HTMLSpanElement>("mode-label");
+const elModeIcon = $<HTMLSpanElement>("mode-icon");
 const elBtnResetPage = $<HTMLButtonElement>("btn-reset-page");
+
+const elWeakWordPopover = $<HTMLDivElement>("weak-word-popover");
+const elWeakPopoverText = $<HTMLSpanElement>("weak-popover-text");
+const elBtnWeakPopoverResolve = $<HTMLButtonElement>("btn-weak-popover-resolve");
+const elWeakSummaryBar = $<HTMLDivElement>("weak-summary-bar");
+const elWeakSummaryText = $<HTMLSpanElement>("weak-summary-text");
+const elBtnWeakSummaryView = $<HTMLButtonElement>("btn-weak-summary-view");
+const elBtnWeakSummaryClose = $<HTMLButtonElement>("btn-weak-summary-close");
 
 const elModalIndex = $<HTMLDivElement>("modal-index");
 const elIndexList = $<HTMLDivElement>("index-list");
@@ -360,7 +382,6 @@ const elBtnAyahCopy = $<HTMLButtonElement>("btn-ayah-copy");
 
 const elModalSettings = $<HTMLDivElement>("modal-settings");
 const elModalTest = $<HTMLDivElement>("modal-test");
-const elBtnTest = $<HTMLButtonElement>("btn-test");
 const elModalSummary = $<HTMLDivElement>("modal-summary");
 const elSummaryTitle = $<HTMLHeadingElement>("summary-title");
 const elSummaryDuration = $<HTMLSpanElement>("summary-duration");
@@ -430,6 +451,9 @@ let toastTimer: number | null = null;
 let wakeLock: WakeLockSentinel | null = null;
 let renderVersion = 0;
 let isFocusMode = false;
+let hintLevel = 0;
+let activePopoverWeakKey: string | null = null;
+let testRandomQuestionCount = 0;
 
 // Search Index State (lazy-built in memory, 100% offline)
 interface SearchableAyah {
@@ -827,6 +851,9 @@ async function toggleAyahAudio(): Promise<void> {
   if (!selectedAyahRef) return;
   if (ayahAudio) {
     stopAyahAudio();
+  closeWeakWordPopover();
+  elWeakSummaryBar.classList.add("hidden");
+  resetHintCounter();
     return;
   }
 
@@ -1043,10 +1070,14 @@ function recordPageReviewed(pageNum: number, mark: boolean): void {
 function updateWeakBadges(): void {
   const weakCount = Object.keys(progress.weakSpots).length;
   if (weakCount > 0) {
-    elTabWeakCount.textContent = toArabicDigits(weakCount);
+    const label = toArabicDigits(weakCount);
+    elTabWeakCount.textContent = label;
     elTabWeakCount.classList.remove("hidden");
+    elIndexWeakBadge.textContent = weakCount > 99 ? "٩٩+" : label;
+    elIndexWeakBadge.classList.remove("hidden");
   } else {
     elTabWeakCount.classList.add("hidden");
+    elIndexWeakBadge.classList.add("hidden");
   }
 }
 
@@ -1244,6 +1275,9 @@ async function importBackupJson(file: File): Promise<void> {
       const s = parsed.settings;
       if (s.theme === "paper" || s.theme === "light" || s.theme === "dark") settings.theme = s.theme;
       if (s.hideMode === "all" || s.hideMode === "none") settings.hideMode = s.hideMode;
+      if (s.hideStyle === "blocks" || s.hideStyle === "dots" || s.hideStyle === "first-letter") {
+        settings.hideStyle = s.hideStyle;
+      }
       if (typeof s.fontSize === "number") settings.fontSize = Math.min(46, Math.max(17, s.fontSize));
       if (typeof s.showMistakes === "boolean") settings.showMistakes = s.showMistakes;
       if (typeof s.lockToCurrentPage === "boolean") settings.lockToCurrentPage = s.lockToCurrentPage;
@@ -1292,6 +1326,8 @@ async function importBackupJson(file: File): Promise<void> {
     applyDarkLowContrast(settings.darkLowContrast);
     applyFontSize(settings.fontSize);
     applyHideMode(settings.hideMode, false);
+  applyHideStyle(settings.hideStyle);
+    applyHideStyle(settings.hideStyle);
     applyLayout(settings.layout);
     elToggleMistakes.checked = settings.showMistakes;
     elToggleMistakeSound.checked = settings.mistakeSoundEnabled;
@@ -1360,6 +1396,21 @@ function applyFontSize(size: number): void {
   saveSettings(settings);
 }
 
+const EYE_OPEN_SVG =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_CLOSED_SVG =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-10-8-10-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 10 8 10 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+function applyHideStyle(style: HideStyle): void {
+  const safe: HideStyle = style === "dots" || style === "first-letter" ? style : "blocks";
+  settings.hideStyle = safe;
+  document.documentElement.setAttribute("data-hide-style", safe);
+  document.querySelectorAll<HTMLButtonElement>("#hide-style-selector .seg-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.hideStyle === safe);
+  });
+  saveSettings(settings);
+}
+
 function applyHideMode(mode: HideMode, resetCurrentPage = true): void {
   const safeMode: HideMode = mode === "none" ? "none" : "all";
   settings.hideMode = safeMode;
@@ -1367,18 +1418,104 @@ function applyHideMode(mode: HideMode, resetCurrentPage = true): void {
     btn.classList.toggle("active", btn.dataset.hideVal === safeMode);
   });
 
-  elModeLabel.textContent = safeMode === "none" ? "ظاهر" : "مخفي";
+  elModeIcon.innerHTML = safeMode === "none" ? EYE_OPEN_SVG : EYE_CLOSED_SVG;
   elBtnToggleMode.classList.toggle("is-active", safeMode === "all");
-  elBtnToggleMode.setAttribute(
-    "aria-label",
-    safeMode === "none" ? "إخفاء كلمات الصفحة" : "إظهار كلمات الصفحة"
-  );
+  const label = safeMode === "none" ? "إخفاء كلمات الصفحة" : "إظهار كلمات الصفحة";
+  elBtnToggleMode.setAttribute("aria-label", label);
+  elBtnToggleMode.title = label;
   saveSettings(settings);
 
   if (resetCurrentPage && currentPage) {
+    resetHintCounter();
     resetPageRevealState();
     renderWordStates();
   }
+}
+
+function setHintLevel(level: number): void {
+  hintLevel = Math.max(0, Math.min(3, level));
+  elHintDots.forEach((dot, idx) => {
+    dot.classList.toggle("is-filled", idx < hintLevel);
+  });
+}
+
+function resetHintCounter(): void {
+  setHintLevel(0);
+}
+
+function closeDockMoreMenu(): void {
+  elDockMoreMenu.classList.add("hidden");
+  elBtnDockMore.setAttribute("aria-expanded", "false");
+}
+
+function closeWeakWordPopover(): void {
+  activePopoverWeakKey = null;
+  elWeakWordPopover.classList.add("hidden");
+}
+
+function formatMistakeCountAr(n: number): string {
+  if (n <= 1) return "أخطأت فيها مرة واحدة";
+  if (n === 2) return "أخطأت فيها مرتين";
+  if (n <= 10) return `أخطأت فيها ${toArabicDigits(n)} مرات`;
+  return `أخطأت فيها ${toArabicDigits(n)} مرة`;
+}
+
+function openWeakWordPopover(wordEl: HTMLElement, wordKey: string): void {
+  const rec = progress.weakSpots[wordKey];
+  if (!rec) return;
+  activePopoverWeakKey = wordKey;
+  elWeakPopoverText.textContent = formatMistakeCountAr(rec.count);
+  elWeakWordPopover.classList.remove("hidden");
+
+  const shellRect = elAppShell.getBoundingClientRect();
+  const wordRect = wordEl.getBoundingClientRect();
+  const popW = elWeakWordPopover.offsetWidth || 210;
+  const popH = elWeakWordPopover.offsetHeight || 44;
+
+  let left = wordRect.left - shellRect.left + wordRect.width / 2 - popW / 2;
+  left = Math.max(10, Math.min(shellRect.width - popW - 10, left));
+  let top = wordRect.top - shellRect.top - popH - 8;
+  if (top < 64) {
+    top = wordRect.bottom - shellRect.top + 8;
+  }
+  elWeakWordPopover.style.left = `${left.toFixed(1)}px`;
+  elWeakWordPopover.style.top = `${top.toFixed(1)}px`;
+}
+
+function staggerWeakSpotsOnPage(): void {
+  const els = Array.from(
+    elMushafContent.querySelectorAll<HTMLElement>(".word-token.weak-spot-word.revealed")
+  );
+  els.forEach((el, idx) => {
+    el.classList.remove("weak-stagger-in");
+    el.style.animationDelay = `${idx * 60}ms`;
+    void el.offsetWidth;
+    el.classList.add("weak-stagger-in");
+  });
+}
+
+function updateTestChrome(): void {
+  if (!testRange) {
+    elTestActiveBar.classList.add("hidden");
+    elBtnDockMore.classList.remove("hidden");
+    elBtnDockEndTest.classList.add("hidden");
+    return;
+  }
+  const totalPages = Math.max(1, testRange.to - testRange.from + 1);
+  const curPageNum = currentPage?.pageNumber ?? testRange.from;
+  const currentStep =
+    testRange.mode === "random"
+      ? Math.max(1, testRandomQuestionCount)
+      : Math.max(1, Math.min(totalPages, curPageNum - testRange.from + 1));
+  const totalLabel =
+    testRange.mode === "random"
+      ? `سؤال ${toArabicDigits(currentStep)}`
+      : `${toArabicDigits(currentStep)}/${toArabicDigits(totalPages)}`;
+  elTestActiveLabel.textContent = `اختبار · ${totalLabel}`;
+  elTestActiveBar.classList.remove("hidden");
+  closeDockMoreMenu();
+  elBtnDockMore.classList.add("hidden");
+  elBtnDockEndTest.classList.remove("hidden");
 }
 
 function getOrderedWordKeysOnPage(): string[] {
@@ -1417,20 +1554,7 @@ function updateProgressAndBadges(): void {
   const pct = total ? Math.round((revealed / total) * 100) : 0;
   const fill = document.getElementById("progress-fill");
   if (fill) fill.style.width = `${pct}%`;
-  const pill = document.getElementById("dock-progress-pill");
-  if (pill) pill.textContent = `${toArabicDigits(pct)}٪ · ${toArabicDigits(revealed)}/${toArabicDigits(total)}`;
-
-  const mistakeCount = mistakesById.size;
-  const savedWeakCount = Object.keys(progress.weakSpots).length;
-  if (mistakeCount > 0 && settings.showMistakes) {
-    elMistakeBadge.textContent = `${toArabicDigits(mistakeCount)} ملاحظة`;
-    elMistakeBadge.classList.remove("hidden");
-  } else if (savedWeakCount > 0 && settings.showMistakes) {
-    elMistakeBadge.textContent = `${toArabicDigits(savedWeakCount)} للتثبيت`;
-    elMistakeBadge.classList.remove("hidden");
-  } else {
-    elMistakeBadge.classList.add("hidden");
-  }
+  updateTestChrome();
 
   const isReviewed = settings.reviewedPages.includes(currentPage.pageNumber);
   elBtnReviewed.classList.toggle("reviewed-active", isReviewed);
@@ -1446,8 +1570,17 @@ function renderWordStates(): void {
     const mistake = settings.showMistakes ? mistakesByWordKey.get(key) : undefined;
     const savedWeak = settings.showMistakes ? progress.weakSpots[key] : undefined;
 
+    const wasHidden = el.classList.contains("hidden-word");
     el.classList.toggle("revealed", isRevealed);
     el.classList.toggle("hidden-word", !isRevealed);
+    if (wasHidden && isRevealed) {
+      el.classList.remove("word-just-revealed");
+      void el.offsetWidth;
+      el.classList.add("word-just-revealed");
+    } else if (!isRevealed) {
+      el.classList.remove("word-just-revealed", "weak-stagger-in");
+      el.style.animationDelay = "";
+    }
     el.classList.toggle("active-word", key === activeWordKey);
     el.classList.toggle("mistake-word", Boolean(mistake));
     el.classList.toggle("weak-spot-word", Boolean(savedWeak));
@@ -1534,6 +1667,8 @@ function createWordElement(
   span.dataset.ayah = String(ayah);
   const { cleanWord, waqfLabels } = extractWaqfMarks(text, trailingMark);
   span.textContent = cleanWord;
+  const firstMatch = cleanWord.match(/^[^ً-ٰٟۖ-ࣰۭ-ࣿ][ً-ٰٟۖ-ࣰۭ-ࣿ]*/);
+  if (firstMatch) span.dataset.firstChar = firstMatch[0];
   if (waqfLabels.length > 0) {
     // مرساة بلا أي عرض أو ارتفاع على خط الأساس، والعلامة نفسها معلّقة فوقها (مثل Tarteel)
     const markEl = document.createElement("span");
@@ -1546,12 +1681,17 @@ function createWordElement(
     span.appendChild(markEl);
   }
 
-  span.addEventListener("click", () => {
+  span.addEventListener("click", (e) => {
     if (suppressNextWordClick) return;
     if (!revealedKeys.has(key)) {
       revealedKeys.add(key);
       activeWordKey = key;
       renderWordStates();
+      return;
+    }
+    if (settings.showMistakes && progress.weakSpots[key]) {
+      e.stopPropagation();
+      openWeakWordPopover(span, key);
     }
   });
 
@@ -1832,6 +1972,8 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   settings.lastPage = safePage;
   saveSettings(settings);
 
+  closeWeakWordPopover();
+  resetHintCounter();
   if (!preserveRevealState) {
     resetPageRevealState();
   }
@@ -2104,20 +2246,40 @@ function revealUpToWord(
   }
 }
 
-function revealNextWord(): void {
+function revealNextWords(count: number): void {
   if (!currentPage) return;
   const orderedKeys = getOrderedWordKeysOnPage();
-  const nextHidden = orderedKeys.find((k) => !revealedKeys.has(k));
-  if (!nextHidden) {
+  const hiddenList = orderedKeys.filter((k) => !revealedKeys.has(k));
+  if (hiddenList.length === 0) {
     showToast("تم إظهار جميع كلمات هذه الصفحة");
+    resetHintCounter();
     return;
   }
-  revealedKeys.add(nextHidden);
-  activeWordKey = nextHidden;
+  const toReveal = hiddenList.slice(0, count);
+  for (const k of toReveal) {
+    revealedKeys.add(k);
+  }
+  const lastKey = toReveal[toReveal.length - 1];
+  activeWordKey = lastKey;
   renderWordStates();
 
-  const el = elMushafContent.querySelector<HTMLElement>(`.word-token[data-key="${nextHidden}"]`);
+  const el = elMushafContent.querySelector<HTMLElement>(`.word-token[data-key="${lastKey}"]`);
   el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function triggerProgressiveHint(): void {
+  if (!currentPage) return;
+  if (hintLevel === 0) {
+    setHintLevel(1);
+    revealNextWords(1);
+  } else if (hintLevel === 1) {
+    setHintLevel(2);
+    revealNextWords(2);
+  } else {
+    setHintLevel(3);
+    revealCurrentAyah();
+    window.setTimeout(() => resetHintCounter(), 420);
+  }
 }
 
 function revealCurrentAyah(): void {
@@ -2317,6 +2479,21 @@ async function stopListening(suppressSummary = false): Promise<void> {
   elFocusMicRing.style.transform = "scale(1)";
   elFocusMicRing.style.removeProperty("--mic-ring-opacity");
   setStatus("توقّف الاستماع", "");
+
+  staggerWeakSpotsOnPage();
+  const totalWeakCount = Object.keys(progress.weakSpots).length;
+  if (!suppressSummary && totalWeakCount > 0 && settings.showMistakes) {
+    const countLabel =
+      totalWeakCount === 1
+        ? "كلمة واحدة للتثبيت"
+        : totalWeakCount === 2
+          ? "كلمتان للتثبيت"
+          : totalWeakCount <= 10
+            ? `${toArabicDigits(totalWeakCount)} كلمات للتثبيت`
+            : `${toArabicDigits(totalWeakCount)} كلمة للتثبيت`;
+    elWeakSummaryText.textContent = countLabel;
+    elWeakSummaryBar.classList.remove("hidden");
+  }
 
   if (!suppressSummary && activeSession && !testRange && activeSession.wordsReached.size >= 5) {
     const finished = activeSession;
@@ -3088,6 +3265,7 @@ function bindEvents(): void {
   });
 
   elBtnFocusMode.addEventListener("click", () => {
+    closeDockMoreMenu();
     setFocusMode(!isFocusMode);
   });
   elBtnFocusExit.addEventListener("click", () => {
@@ -3148,18 +3326,53 @@ function bindEvents(): void {
     elBtnPreloadModel.click();
   });
 
-  elMistakeBadge.addEventListener("click", () => {
-    openIndexOnTab("weakspots");
+  elBtnHint.addEventListener("click", () => {
+    closeDockMoreMenu();
+    triggerProgressiveHint();
   });
 
-  elBtnRevealWord.addEventListener("click", () => revealNextWord());
-  elBtnRevealAyah.addEventListener("click", () => revealCurrentAyah());
+  elBtnDockMore.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const willOpen = elDockMoreMenu.classList.contains("hidden");
+    elDockMoreMenu.classList.toggle("hidden", !willOpen);
+    elBtnDockMore.setAttribute("aria-expanded", willOpen ? "true" : "false");
+  });
 
   elBtnResetPage.addEventListener("click", () => {
+    closeDockMoreMenu();
+    resetHintCounter();
     resetAnchorGuard();
     resetPageRevealState();
     renderWordStates();
     showToast("تمت إعادة إخفاء الصفحة");
+  });
+
+  elBtnWeakPopoverResolve.addEventListener("click", () => {
+    if (!activePopoverWeakKey) return;
+    delete progress.weakSpots[activePopoverWeakKey];
+    saveProgress(progress);
+    closeWeakWordPopover();
+    updateWeakBadges();
+    renderWordStates();
+    showToast("تم تأكيد تثبيت الموضع");
+  });
+
+  elBtnWeakSummaryView.addEventListener("click", () => {
+    elWeakSummaryBar.classList.add("hidden");
+    openIndexOnTab("weakspots");
+  });
+  elBtnWeakSummaryClose.addEventListener("click", () => {
+    elWeakSummaryBar.classList.add("hidden");
+  });
+
+  document.addEventListener("click", (e) => {
+    const target = e.target as HTMLElement | null;
+    if (!elDockMoreMenu.classList.contains("hidden") && !target?.closest("#dock-more-menu") && !target?.closest("#btn-dock-more")) {
+      closeDockMoreMenu();
+    }
+    if (!elWeakWordPopover.classList.contains("hidden") && !target?.closest("#weak-word-popover") && !target?.closest(".weak-spot-word")) {
+      closeWeakWordPopover();
+    }
   });
 
   elBtnToggleMode.addEventListener("click", () => {
@@ -3424,7 +3637,8 @@ function bindEvents(): void {
   };
   const closeTest = () => closeModal(elModalTest);
 
-  elBtnTest.addEventListener("click", () => {
+  elBtnMenuTest.addEventListener("click", () => {
+    closeDockMoreMenu();
     const p = currentPage?.pageNumber ?? 1;
     elTestFrom.value = String(testRange?.from ?? p);
     elTestTo.value = String(testRange?.to ?? p);
@@ -3473,7 +3687,8 @@ function bindEvents(): void {
       weakPromoted: new Set<string>(),
       isTest: true,
     };
-    elBtnTest.classList.add("test-active");
+    testRandomQuestionCount = 1;
+    updateTestChrome();
     closeTest();
 
     if (selectedTestMode === "random") {
@@ -3490,15 +3705,18 @@ function bindEvents(): void {
 
   elTestNextRandom.addEventListener("click", () => {
     if (!testRange) return;
+    testRandomQuestionCount += 1;
+    updateTestChrome();
     closeTest();
     pickRandomPromptInRange(testRange.from, testRange.to);
   });
 
-  elTestStop.addEventListener("click", () => {
+  const endActiveTest = () => {
     const finishedSession = activeSession;
     testRange = null;
     activeSession = null;
-    elBtnTest.classList.remove("test-active");
+    testRandomQuestionCount = 0;
+    updateTestChrome();
     closeTest();
     if (tilawa.isListening) {
       void stopListening(true);
@@ -3507,7 +3725,10 @@ function bindEvents(): void {
     if (finishedSession) {
       showSessionSummary(finishedSession, "تقرير الاختبار");
     }
-  });
+  };
+  elTestStop.addEventListener("click", endActiveTest);
+  elBtnTestBarEnd.addEventListener("click", endActiveTest);
+  elBtnDockEndTest.addEventListener("click", endActiveTest);
 
   // ===== بطاقة ملخص الجلسة =====
   const closeSummary = () => closeModal(elModalSummary);
@@ -3571,6 +3792,13 @@ function bindEvents(): void {
     btn.addEventListener("click", () => {
       const val = btn.dataset.hideVal as HideMode | undefined;
       if (val) applyHideMode(val, true);
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("#hide-style-selector .seg-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const val = btn.dataset.hideStyle as HideStyle | undefined;
+      if (val) applyHideStyle(val);
     });
   });
 
