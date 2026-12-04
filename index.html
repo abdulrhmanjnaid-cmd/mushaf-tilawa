@@ -195,7 +195,7 @@
         <button id="btn-weak-summary-close" class="weak-summary-close-btn" type="button" aria-label="إغلاق">✕</button>
       </div>
 
-      <div id="mode-switch-menu" class="mode-switch-menu hidden" role="menu" aria-label="تبديل وضع التطبيق">
+      <div id="mode-switch-menu" class="mode-switch-menu" role="menu" aria-label="تبديل وضع التطبيق" aria-hidden="true">
         <div class="mode-menu-section-label">الوضع</div>
         <button type="button" class="mode-menu-item is-selected" role="menuitemradio" aria-checked="true" data-app-mode="recite">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -220,12 +220,16 @@
           </svg>
           <span>وضع الاختبار</span>
         </button>
-        <div class="mode-menu-divider" aria-hidden="true"></div>
-        <div class="mode-menu-section-label">قارئ التلاوة</div>
-        <div class="mode-reciter-pills" id="mode-reciter-pills">
-          <button type="button" class="mode-reciter-pill is-selected" data-listen-reciter="Husary_64kbps">الحصري</button>
-          <button type="button" class="mode-reciter-pill" data-listen-reciter="Minshawy_Murattal_128kbps">المنشاوي</button>
-          <button type="button" class="mode-reciter-pill" data-listen-reciter="Alafasy_64kbps">العفاسي</button>
+        <div id="mode-reciter-drawer" class="mode-reciter-drawer" aria-hidden="true">
+          <div class="mode-reciter-drawer-inner">
+            <div class="mode-menu-divider" aria-hidden="true"></div>
+            <div class="mode-menu-section-label">قارئ التلاوة</div>
+            <div class="mode-reciter-pills" id="mode-reciter-pills">
+              <button type="button" class="mode-reciter-pill is-selected" data-listen-reciter="Husary_64kbps">الحصري</button>
+              <button type="button" class="mode-reciter-pill" data-listen-reciter="Minshawy_Murattal_128kbps">المنشاوي</button>
+              <button type="button" class="mode-reciter-pill" data-listen-reciter="Alafasy_64kbps">العفاسي</button>
+            </div>
+          </div>
         </div>
       </div>
 
