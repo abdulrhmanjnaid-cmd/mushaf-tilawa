@@ -1,8 +1,147 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#1e4d3b"/>
-  <rect x="34" y="34" width="444" height="444" rx="84" fill="none" stroke="#d8b66c" stroke-width="10"/>
-  <path d="M126 150c48-16 94-12 130 14 36-26 82-30 130-14v202c-48-16-94-10-130 16-36-26-82-32-130-16V150z" fill="#f7f0e2"/>
-  <line x1="256" y1="164" x2="256" y2="368" stroke="#1e4d3b" stroke-width="8"/>
-  <circle cx="256" cy="256" r="32" fill="#1e4d3b" stroke="#d8b66c" stroke-width="6"/>
-  <path d="M256 238v36M244 256h24" stroke="#f7f0e2" stroke-width="5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Deep Emerald Cover Gradient -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1f5843"/>
+      <stop offset="50%" stop-color="#164232"/>
+      <stop offset="100%" stop-color="#0d2b20"/>
+    </linearGradient>
+
+    <!-- Soft Center Illumination -->
+    <radialGradient id="centerGlow" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#348466" stop-opacity="0.42"/>
+      <stop offset="65%" stop-color="#1a4b39" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0a2118" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Metallic Gold Gradient -->
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f6e2a8"/>
+      <stop offset="35%" stop-color="#dfbc6d"/>
+      <stop offset="70%" stop-color="#c39640"/>
+      <stop offset="100%" stop-color="#e8c87a"/>
+    </linearGradient>
+
+    <!-- Soft Gold Accent -->
+    <linearGradient id="goldSoft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f5df9f"/>
+      <stop offset="100%" stop-color="#b88c38"/>
+    </linearGradient>
+
+    <!-- Ivory Parchment Left & Right Pages -->
+    <linearGradient id="pageLeft" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fbf5e8"/>
+      <stop offset="78%" stop-color="#f5ebda"/>
+      <stop offset="100%" stop-color="#dccbb0"/>
+    </linearGradient>
+    <linearGradient id="pageRight" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#d8c6a8"/>
+      <stop offset="22%" stop-color="#f4ead7"/>
+      <stop offset="100%" stop-color="#fdf8ee"/>
+    </linearGradient>
+
+    <!-- Book Drop Shadow -->
+    <filter id="bookShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#061710" flood-opacity="0.48"/>
+    </filter>
+
+    <!-- Subtle Gold Glow -->
+    <filter id="goldGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#f0d284" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+
+  <!-- Rounded Cover Base -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect width="512" height="512" rx="112" fill="url(#centerGlow)"/>
+
+  <!-- Subtle Background Islamic Geometric Rosette (8-pointed Rub el Hizb) -->
+  <g opacity="0.11" stroke="#ebd088" stroke-width="2" fill="none">
+    <rect x="116" y="116" width="280" height="280" rx="12"/>
+    <rect x="116" y="116" width="280" height="280" rx="12" transform="rotate(45 256 256)"/>
+    <circle cx="256" cy="256" r="176"/>
+    <circle cx="256" cy="256" r="142" stroke-dasharray="4 8"/>
+  </g>
+
+  <!-- Outer & Inner Illuminated Gold Frames -->
+  <rect x="30" y="30" width="452" height="452" rx="88" fill="none" stroke="url(#goldGrad)" stroke-width="5"/>
+  <rect x="44" y="44" width="424" height="424" rx="76" fill="none" stroke="url(#goldGrad)" stroke-width="1.6" opacity="0.72"/>
+
+  <!-- Four Corner Ornamental Medallions -->
+  <g fill="url(#goldGrad)" opacity="0.88">
+    <circle cx="72" cy="72" r="5"/>
+    <circle cx="440" cy="72" r="5"/>
+    <circle cx="72" cy="440" r="5"/>
+    <circle cx="440" cy="440" r="5"/>
+    <path d="M90 54l4 6-4 6-4-6zM422 54l4 6-4 6-4-6zM90 446l4 6-4 6-4-6zM422 446l4 6-4 6-4-6z" opacity="0.75"/>
+  </g>
+
+  <!-- Top Crown: Rub el Hizb Star + Subtle Voice Recitation Arcs -->
+  <g filter="url(#goldGlow)">
+    <!-- Delicate acoustic arcs representing Tilawa (voice recitation) -->
+    <path d="M214 148a54 54 0 0 1 84 0" fill="none" stroke="url(#goldGrad)" stroke-width="3.2" stroke-linecap="round" opacity="0.75"/>
+    <path d="M196 132a76 76 0 0 1 120 0" fill="none" stroke="url(#goldGrad)" stroke-width="2.4" stroke-linecap="round" opacity="0.45"/>
+
+    <!-- 8-Pointed Rub el Hizb Medallion -->
+    <g transform="translate(256 112)">
+      <rect x="-15" y="-15" width="30" height="30" rx="2" fill="#13382a" stroke="url(#goldGrad)" stroke-width="2.6"/>
+      <rect x="-15" y="-15" width="30" height="30" rx="2" fill="#13382a" stroke="url(#goldGrad)" stroke-width="2.6" transform="rotate(45)"/>
+      <circle cx="0" cy="0" r="5.5" fill="url(#goldGrad)"/>
+    </g>
+  </g>
+
+  <!-- Open Mushaf (Layered 3D Pages + Gold Cover Backing + Ribbon Bookmark) -->
+  <g filter="url(#bookShadow)">
+    <!-- Outer Leather/Gold Binding Rim Underneath -->
+    <path d="M96 184c52-18 112-16 160 12 48-28 108-30 160-12v192c-52-18-110-12-160 16-50-28-108-34-160-16V184z"
+          fill="#0e2c21" stroke="url(#goldGrad)" stroke-width="3.2"/>
+
+    <!-- Stacked Page Block Under-Edge (Thickness Illusion) -->
+    <path d="M106 178c49-17 104-14 150 13 46-27 101-30 150-13v188c-49-16-102-11-150 15-48-26-101-31-150-15V178z"
+          fill="#d9c6a3"/>
+
+    <!-- Left Open Page -->
+    <path d="M112 170c47-16 98-12 144 15v184c-46-24-97-28-144-13V170z" fill="url(#pageLeft)"/>
+
+    <!-- Right Open Page -->
+    <path d="M400 170c-47-16-98-12-144 15v184c46-24 97-28 144-13V170z" fill="url(#pageRight)"/>
+
+    <!-- Inner Gold Decorative Page Borders -->
+    <path d="M126 186c36-10 78-7 116 13v146c-38-18-80-21-116-11V186z"
+          fill="none" stroke="#c89e4b" stroke-width="1.8" opacity="0.72"/>
+    <path d="M386 186c-36-10-78-7-116 13v146c38-18 80-21 116-11V186z"
+          fill="none" stroke="#c89e4b" stroke-width="1.8" opacity="0.72"/>
+
+    <!-- Stylized Illuminated Surah Header + Verse Lines (Left Page) -->
+    <g stroke-linecap="round">
+      <path d="M142 204c26-5 56-3 84 8" fill="none" stroke="#c59942" stroke-width="4.2" opacity="0.85"/>
+      <path d="M142 226c26-5 56-3 84 8" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.58"/>
+      <path d="M142 246c26-5 56-3 84 8" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.58"/>
+      <path d="M142 266c26-5 56-3 84 8" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.58"/>
+      <path d="M142 286c26-5 56-3 84 8" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.58"/>
+      <path d="M142 306c22-4 46-3 70 5" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.52"/>
+    </g>
+
+    <!-- Stylized Illuminated Surah Header + Verse Lines (Right Page) -->
+    <g stroke-linecap="round">
+      <path d="M370 204c-26-5-56-3-84 8" fill="none" stroke="#c59942" stroke-width="4.2" opacity="0.85"/>
+      <path d="M370 226c-26-5-56-3-84 8" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.58"/>
+      <path d="M370 246c-26-5-56-3-84 8" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.58"/>
+      <path d="M370 266c-26-5-56-3-84 8" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.58"/>
+      <path d="M370 286c-26-5-56-3-84 8" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.58"/>
+      <path d="M370 306c-22-4-46-3-70 5" fill="none" stroke="#8b7352" stroke-width="3" opacity="0.52"/>
+    </g>
+
+    <!-- Center Spine Gutter Line -->
+    <line x1="256" y1="185" x2="256" y2="370" stroke="#9e8560" stroke-width="2.2" opacity="0.75"/>
+
+    <!-- Golden Silk Bookmark Ribbon Extending from Spine -->
+    <path d="M247 368h18v44l-9-10-9 10v-44z" fill="url(#goldSoft)"/>
+  </g>
+
+  <!-- Subtle Bottom Ornamental Flourish -->
+  <g fill="url(#goldGrad)" opacity="0.82">
+    <path d="M206 432h34c4 0 8-3 16-3s12 3 16 3h34" fill="none" stroke="url(#goldGrad)" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="256" cy="432" r="3.5"/>
+  </g>
 </svg>
