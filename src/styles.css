@@ -4819,3 +4819,768 @@ html.theme-transitioning .focus-float-bar {
     animation: none !important;
   }
 }
+/* ===== iOS Liquid Glass Design System & Fluid Spring Motion ===== */
+
+:root {
+  /* Liquid Glass — Warm Mushaf Paper */
+  --lg-bg: rgba(251, 247, 237, 0.72);
+  --lg-bg-elevated: rgba(252, 249, 241, 0.84);
+  --lg-bg-sheet: rgba(252, 248, 240, 0.88);
+  --lg-pill-bg: rgba(255, 253, 247, 0.56);
+  --lg-pill-active: rgba(29, 154, 108, 0.14);
+  --lg-border: rgba(169, 124, 44, 0.22);
+  --lg-border-strong: rgba(169, 124, 44, 0.34);
+  --lg-rim-top: rgba(255, 255, 255, 0.88);
+  --lg-rim-bottom: rgba(140, 108, 52, 0.14);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(255, 255, 255, 0.24) 100%);
+  --lg-shadow: 0 10px 30px rgba(42, 32, 18, 0.12), 0 2px 8px rgba(42, 32, 18, 0.06);
+  --lg-shadow-float: 0 18px 42px rgba(42, 32, 18, 0.17), 0 3px 10px rgba(42, 32, 18, 0.07);
+  --lg-shadow-pill: 0 3px 10px rgba(42, 32, 18, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  --lg-blur: 22px;
+  --lg-blur-heavy: 28px;
+  --lg-sat: 185%;
+  --lg-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --lg-spring-pop: cubic-bezier(0.34, 1.38, 0.64, 1);
+  --lg-toast-bg: rgba(26, 33, 29, 0.78);
+  --lg-toast-border: rgba(255, 255, 255, 0.22);
+}
+
+[data-theme="light"] {
+  /* Liquid Glass — Pure Crystal Light */
+  --lg-bg: rgba(255, 255, 255, 0.72);
+  --lg-bg-elevated: rgba(255, 255, 255, 0.84);
+  --lg-bg-sheet: rgba(255, 255, 255, 0.88);
+  --lg-pill-bg: rgba(244, 247, 250, 0.62);
+  --lg-pill-active: rgba(34, 176, 125, 0.15);
+  --lg-border: rgba(15, 23, 42, 0.1);
+  --lg-border-strong: rgba(15, 23, 42, 0.16);
+  --lg-rim-top: rgba(255, 255, 255, 0.96);
+  --lg-rim-bottom: rgba(15, 23, 42, 0.08);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.18) 50%, rgba(255, 255, 255, 0.34) 100%);
+  --lg-shadow: 0 10px 30px rgba(15, 23, 42, 0.1), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --lg-shadow-float: 0 18px 44px rgba(15, 23, 42, 0.15), 0 3px 10px rgba(15, 23, 42, 0.06);
+  --lg-shadow-pill: 0 3px 10px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --lg-toast-bg: rgba(22, 28, 34, 0.78);
+  --lg-toast-border: rgba(255, 255, 255, 0.22);
+}
+
+[data-theme="dark"] {
+  /* Liquid Glass — Smoked Obsidian Dark */
+  --lg-bg: rgba(20, 27, 32, 0.68);
+  --lg-bg-elevated: rgba(24, 32, 38, 0.8);
+  --lg-bg-sheet: rgba(20, 27, 32, 0.86);
+  --lg-pill-bg: rgba(255, 255, 255, 0.075);
+  --lg-pill-active: rgba(46, 194, 139, 0.22);
+  --lg-border: rgba(255, 255, 255, 0.13);
+  --lg-border-strong: rgba(255, 255, 255, 0.2);
+  --lg-rim-top: rgba(255, 255, 255, 0.26);
+  --lg-rim-bottom: rgba(0, 0, 0, 0.45);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 48%, rgba(255, 255, 255, 0.06) 100%);
+  --lg-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), 0 2px 10px rgba(0, 0, 0, 0.3);
+  --lg-shadow-float: 0 20px 48px rgba(0, 0, 0, 0.64), 0 4px 12px rgba(0, 0, 0, 0.36);
+  --lg-shadow-pill: 0 3px 12px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --lg-blur: 24px;
+  --lg-blur-heavy: 30px;
+  --lg-sat: 190%;
+  --lg-toast-bg: rgba(28, 37, 44, 0.78);
+  --lg-toast-border: rgba(255, 255, 255, 0.18);
+}
+
+[data-theme="dark"][data-dark-comfort="true"] {
+  /* Liquid Glass — Soft Night Comfort */
+  --lg-bg: rgba(24, 29, 33, 0.76);
+  --lg-bg-elevated: rgba(28, 34, 38, 0.86);
+  --lg-bg-sheet: rgba(24, 29, 33, 0.9);
+  --lg-pill-bg: rgba(255, 255, 255, 0.055);
+  --lg-pill-active: rgba(39, 158, 114, 0.2);
+  --lg-border: rgba(255, 255, 255, 0.09);
+  --lg-border-strong: rgba(255, 255, 255, 0.14);
+  --lg-rim-top: rgba(255, 255, 255, 0.14);
+  --lg-rim-bottom: rgba(0, 0, 0, 0.38);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(255, 255, 255, 0.03) 100%);
+  --lg-shadow: 0 10px 28px rgba(0, 0, 0, 0.44);
+  --lg-shadow-float: 0 16px 40px rgba(0, 0, 0, 0.56);
+  --lg-shadow-pill: 0 2px 10px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.11);
+  --lg-toast-bg: rgba(30, 36, 41, 0.84);
+  --lg-toast-border: rgba(255, 255, 255, 0.12);
+}
+
+/* 1. Liquid Glass Top Bar & Sculpted Capsules */
+.top-bar {
+  background: var(--lg-sheen), var(--lg-bg);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  border-bottom: 1px solid var(--lg-border);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    0 6px 20px rgba(0, 0, 0, 0.04);
+  transition:
+    transform 0.34s var(--lg-spring),
+    opacity 0.24s ease,
+    margin-top 0.34s var(--lg-spring);
+}
+
+[data-theme="dark"] .top-bar {
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.top-bar .icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  transition:
+    transform 0.24s var(--lg-spring-pop),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease;
+}
+
+.top-bar .icon-btn:active {
+  transform: scale(0.9);
+  background: var(--lg-pill-active);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--lg-border));
+}
+
+.top-bar .eye-toggle-btn.is-active {
+  background: var(--lg-pill-active);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  color: var(--accent-deep);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    0 3px 12px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+[data-theme="dark"] .top-bar .eye-toggle-btn.is-active {
+  color: var(--accent);
+}
+
+.meta-pill {
+  border-radius: 999px;
+  padding: 4px 12px 4px 6px;
+  min-height: 42px;
+  background: var(--lg-sheen), var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  transition:
+    transform 0.26s var(--lg-spring-pop),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.meta-pill:active {
+  transform: scale(0.968);
+  border-color: var(--lg-border-strong);
+}
+
+.meta-pill .icon-btn,
+.bookmark-btn {
+  border-radius: 999px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* 2. Sculpted Liquid Glass Floating Bottom Dock & Glossy Orb */
+.bottom-dock {
+  border-radius: 30px;
+  background: var(--lg-sheen), var(--lg-bg);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  border: 1px solid var(--lg-border-strong);
+  box-shadow:
+    inset 0 1.25px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    var(--lg-shadow);
+  transition:
+    transform 0.36s var(--lg-spring),
+    opacity 0.24s ease;
+}
+
+.dock-progress-line {
+  inset-inline: 28px;
+  height: 3px;
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.dock-progress-line #progress-fill {
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent), color-mix(in srgb, var(--accent) 70%, #ffffff));
+  box-shadow: 0 0 8px var(--accent-glow);
+  transition: width 0.32s var(--lg-spring);
+}
+
+/* Jewel-Like Glossy Liquid Emerald / Ruby Orb */
+.bottom-dock .mic-btn {
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 26%, transparent 56%),
+    linear-gradient(155deg, color-mix(in srgb, var(--accent) 82%, #86ffd1) 0%, var(--accent) 48%, var(--accent-deep) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.62),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.18),
+    0 0 0 4px color-mix(in srgb, var(--bg-surface) 78%, transparent),
+    0 10px 26px var(--accent-glow),
+    0 3px 8px rgba(0, 0, 0, 0.14);
+  transition:
+    transform 0.28s var(--lg-spring-pop),
+    box-shadow 0.28s ease,
+    background 0.28s ease;
+}
+
+.bottom-dock .mic-btn:active {
+  transform: scale(0.92);
+}
+
+.bottom-dock .mic-btn.recording {
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.54) 0%, rgba(255, 255, 255, 0.12) 26%, transparent 56%),
+    linear-gradient(155deg, #f26c60 0%, #d83b2d 52%, #a82419 100%);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.58),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.22),
+    0 0 0 4px color-mix(in srgb, var(--bg-surface) 78%, transparent),
+    0 10px 26px rgba(216, 59, 45, 0.48),
+    0 3px 8px rgba(0, 0, 0, 0.16);
+}
+
+.dock-action-btn {
+  border-radius: 999px;
+  transition:
+    transform 0.24s var(--lg-spring-pop),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease;
+}
+
+.dock-action-btn:active {
+  transform: scale(0.92);
+  background: var(--lg-pill-active);
+}
+
+.dock-mode-switch-btn {
+  background: var(--lg-sheen), var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  border-radius: 999px;
+  padding-inline: 14px;
+}
+
+.dock-mode-switch-btn.is-menu-open {
+  background: var(--lg-pill-active);
+  border-color: color-mix(in srgb, var(--accent) 44%, transparent);
+  color: var(--accent-deep);
+}
+
+[data-theme="dark"] .dock-mode-switch-btn.is-menu-open {
+  color: var(--accent);
+}
+
+.dock-icon-mini-btn {
+  background: var(--lg-sheen), var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  transition:
+    transform 0.24s var(--lg-spring-pop),
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.dock-icon-mini-btn:active {
+  transform: scale(0.89);
+  background: var(--lg-pill-active);
+}
+
+.dock-end-test-btn {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--due) 24%, transparent), color-mix(in srgb, var(--due) 14%, transparent));
+  border: 1px solid color-mix(in srgb, var(--due) 42%, transparent);
+  box-shadow: inset 0 1px 0 var(--lg-rim-top);
+}
+
+/* 3. Liquid Glass Mode Switcher Popover & Reciter Drawer */
+.mode-switch-menu {
+  border-radius: 24px;
+  padding: 9px;
+  background: var(--lg-sheen), var(--lg-bg-elevated);
+  backdrop-filter: blur(var(--lg-blur-heavy)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur-heavy)) saturate(var(--lg-sat));
+  border: 1px solid var(--lg-border-strong);
+  box-shadow:
+    inset 0 1.25px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    var(--lg-shadow-float);
+  transform: translate3d(0, 14px, 0) scale(0.9);
+  transition:
+    opacity 0.24s ease,
+    transform 0.34s var(--lg-spring-pop),
+    visibility 0.34s;
+}
+
+.mode-switch-menu.is-open {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.mode-menu-item {
+  border-radius: 14px;
+  border: 1px solid transparent;
+  transition:
+    transform 0.2s var(--lg-spring-pop),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.mode-menu-item:active {
+  transform: scale(0.96);
+}
+
+.mode-menu-item.is-selected {
+  background: var(--lg-pill-active);
+  border-color: color-mix(in srgb, var(--primary) 34%, transparent);
+  box-shadow: inset 0 1px 0 var(--lg-rim-top);
+}
+
+.mode-reciter-drawer {
+  transition:
+    grid-template-rows 0.32s var(--lg-spring),
+    opacity 0.24s ease;
+}
+
+.mode-reciter-pill {
+  border-radius: 999px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: inset 0 1px 0 var(--lg-rim-top);
+  transition:
+    transform 0.22s var(--lg-spring-pop),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.mode-reciter-pill:active {
+  transform: scale(0.92);
+}
+
+.mode-reciter-pill.is-selected {
+  background: var(--lg-pill-active);
+  border-color: color-mix(in srgb, var(--primary) 46%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    0 2px 8px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+/* 4. Floating Micro-Pills: Page Number, Status Chip, Toast, Focus Bar, Scrubber & Popovers */
+.footer-page-num {
+  background: var(--lg-sheen), var(--lg-pill-bg);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  transition:
+    transform 0.24s var(--lg-spring-pop),
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.footer-page-num:active {
+  transform: scale(0.91);
+}
+
+.status-chip {
+  backdrop-filter: blur(16px) saturate(175%);
+  -webkit-backdrop-filter: blur(16px) saturate(175%);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    0 6px 18px rgba(0, 0, 0, 0.1);
+  transition:
+    opacity 0.22s ease,
+    transform 0.3s var(--lg-spring),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.toast {
+  background: var(--lg-toast-bg);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--lg-toast-border);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 12px 30px rgba(0, 0, 0, 0.26);
+  padding: 8px 16px;
+}
+
+.toast.toast-error {
+  background: rgba(185, 45, 34, 0.84);
+  border-color: rgba(255, 195, 190, 0.36);
+}
+
+.focus-float-bar {
+  background: var(--lg-sheen), var(--lg-bg);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  border: 1px solid var(--lg-border-strong);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    var(--lg-shadow);
+  padding: 5px;
+  transition:
+    opacity 0.24s ease,
+    transform 0.34s var(--lg-spring-pop);
+}
+
+.focus-mic-btn {
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.52) 0%, transparent 56%),
+    linear-gradient(155deg, color-mix(in srgb, var(--accent) 82%, #86ffd1) 0%, var(--accent) 52%, var(--accent-deep) 100%);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.58),
+    0 4px 12px var(--accent-glow);
+}
+
+.focus-mic-btn.recording {
+  background:
+    radial-gradient(circle at 32% 24%, rgba(255, 255, 255, 0.48) 0%, transparent 56%),
+    linear-gradient(155deg, #f26c60 0%, #d83b2d 52%, #a82419 100%);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.52),
+    0 0 0 4px rgba(224, 75, 62, 0.24);
+}
+
+.page-scrubber {
+  border-radius: 24px;
+  background: var(--lg-sheen), var(--lg-bg-elevated);
+  backdrop-filter: blur(var(--lg-blur-heavy)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur-heavy)) saturate(var(--lg-sat));
+  border: 1px solid var(--lg-border-strong);
+  box-shadow:
+    inset 0 1.25px 0 var(--lg-rim-top),
+    inset 0 -1px 0 var(--lg-rim-bottom),
+    var(--lg-shadow-float);
+  transform: translate(-50%, 16px) scale(0.93);
+  transition:
+    opacity 0.24s ease,
+    transform 0.34s var(--lg-spring-pop);
+}
+
+.page-scrubber.is-open {
+  transform: translate(-50%, 0) scale(1);
+}
+
+.scrubber-step-btn {
+  border-radius: 999px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  transition: transform 0.22s var(--lg-spring-pop), background-color 0.16s ease;
+}
+
+.scrubber-step-btn:active {
+  transform: scale(0.88);
+}
+
+.weak-word-popover,
+.weak-summary-bar {
+  border-radius: 20px;
+  background: var(--lg-sheen), var(--lg-bg-elevated);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  border: 1px solid color-mix(in srgb, var(--due) 42%, var(--lg-border));
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    var(--lg-shadow-float);
+}
+
+.test-active-bar {
+  background: var(--lg-sheen), color-mix(in srgb, var(--due) 14%, var(--lg-bg));
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  border-bottom: 1px solid color-mix(in srgb, var(--due) 38%, var(--lg-border));
+  box-shadow: inset 0 1px 0 var(--lg-rim-top);
+}
+
+/* Subtle liquid sheen on connected Listen Mode ayah highlight */
+.ayah-highlight-band {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 16%, transparent) 0%,
+    color-mix(in srgb, var(--primary) 10%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 34%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent);
+  transition:
+    transform 0.4s var(--lg-spring),
+    width 0.4s var(--lg-spring),
+    height 0.4s var(--lg-spring),
+    opacity 0.24s ease;
+}
+
+/* 5. Liquid Glass Bottom-Sheet Modals, Segmented Controls & iOS Switches */
+.modal-backdrop {
+  transition:
+    opacity 0.28s ease,
+    background-color 0.28s ease,
+    backdrop-filter 0.28s ease;
+}
+
+.modal-backdrop.is-open {
+  background: rgba(8, 12, 16, 0.36);
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+}
+
+[data-theme="dark"] .modal-backdrop.is-open {
+  background: rgba(0, 0, 0, 0.56);
+}
+
+.modal-sheet {
+  border-radius: 28px 28px 0 0;
+  background: var(--lg-sheen), var(--lg-bg-sheet);
+  backdrop-filter: blur(var(--lg-blur-heavy)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur-heavy)) saturate(var(--lg-sat));
+  border-top: 1px solid var(--lg-border-strong);
+  box-shadow:
+    inset 0 1.5px 0 var(--lg-rim-top),
+    0 -14px 44px rgba(0, 0, 0, 0.22);
+  transition: transform 0.4s var(--lg-spring);
+}
+
+[data-theme="dark"] .modal-sheet {
+  box-shadow:
+    inset 0 1.5px 0 var(--lg-rim-top),
+    0 -16px 50px rgba(0, 0, 0, 0.62);
+}
+
+.modal-sheet::before {
+  width: 42px;
+  height: 4.5px;
+  background: color-mix(in srgb, var(--fg-muted) 38%, transparent);
+  margin: 10px auto 0;
+}
+
+.modal-header {
+  border-bottom: 1px solid var(--lg-border);
+}
+
+.close-btn {
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  transition: transform 0.22s var(--lg-spring-pop), background-color 0.16s ease;
+}
+
+.close-btn:active {
+  transform: scale(0.88);
+}
+
+/* Liquid Glass Segmented Controls */
+.segmented {
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  border-radius: 16px;
+  padding: 4px;
+  gap: 4px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+[data-theme="dark"] .segmented {
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.32);
+}
+
+.seg-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 12px;
+  padding: 9px 6px;
+  transition:
+    transform 0.22s var(--lg-spring-pop),
+    background-color 0.22s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+.seg-btn:active {
+  transform: scale(0.95);
+}
+
+.seg-btn.active {
+  background: linear-gradient(155deg, var(--accent) 0%, var(--accent-deep) 100%);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 4px 12px color-mix(in srgb, var(--accent) 34%, transparent);
+}
+
+/* Pure-CSS iOS Liquid Glass Toggle Switches in Settings */
+.setting-toggle-row input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-border-strong);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.26s var(--lg-spring),
+    border-color 0.26s ease,
+    box-shadow 0.26s ease;
+}
+
+.setting-toggle-row input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffffff 0%, #f1f4f6 100%);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: transform 0.28s var(--lg-spring-pop);
+}
+
+.setting-toggle-row input[type="checkbox"]:checked {
+  background: linear-gradient(155deg, var(--accent) 0%, var(--accent-deep) 100%);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.14),
+    0 2px 10px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.setting-toggle-row input[type="checkbox"]:checked::before {
+  transform: translateX(20px);
+}
+
+.setting-toggle-row input[type="checkbox"]:active::before {
+  transform: scale(0.92);
+}
+
+.setting-toggle-row input[type="checkbox"]:checked:active::before {
+  transform: translateX(20px) scale(0.92);
+}
+
+/* Modal Inputs, Cards & Action Buttons */
+.jump-controls input,
+.search-input-wrap input {
+  border-radius: 14px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.jump-controls input:focus,
+.search-input-wrap input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.primary-small-btn {
+  border-radius: 14px;
+  background: linear-gradient(155deg, var(--accent) 0%, var(--accent-deep) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+  transition: transform 0.22s var(--lg-spring-pop);
+}
+
+.primary-small-btn:active {
+  transform: scale(0.94);
+}
+
+.secondary-full-btn {
+  border-radius: 14px;
+  background: var(--lg-pill-active);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  box-shadow: inset 0 1px 0 var(--lg-rim-top);
+  transition: transform 0.22s var(--lg-spring-pop), background-color 0.18s ease;
+}
+
+.secondary-full-btn:active {
+  transform: scale(0.97);
+}
+
+.offline-box,
+.summary-test-score {
+  border-radius: 16px;
+  background: var(--lg-pill-bg);
+  border: 1px solid var(--lg-border);
+  box-shadow: inset 0 1px 0 var(--lg-rim-top);
+}
+
+.index-row {
+  border-radius: 14px;
+  border-bottom-color: var(--lg-border);
+  transition: background-color 0.16s ease, transform 0.2s var(--lg-spring-pop);
+}
+
+.index-row:active {
+  background: var(--lg-pill-active);
+  transform: scale(0.985);
+}
+
+/* 6. 60fps Android Guardrails during Focus Mode & Theme Switching */
+.app-shell.focus-transitioning .top-bar,
+.app-shell.focus-transitioning .bottom-dock,
+.app-shell.focus-transitioning .focus-float-bar,
+.app-shell.focus-transitioning .status-chip,
+.app-shell.focus-transitioning .footer-page-num {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html.theme-transitioning .mode-switch-menu,
+html.theme-transitioning .page-scrubber,
+html.theme-transitioning .dock-mode-switch-btn,
+html.theme-transitioning .top-bar .icon-btn,
+html.theme-transitioning .segmented,
+html.theme-transitioning .toast {
+  transition:
+    background-color 0.32s var(--lg-spring),
+    color 0.28s ease,
+    border-color 0.32s ease,
+    box-shadow 0.32s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-bar,
+  .bottom-dock,
+  .meta-pill,
+  .top-bar .icon-btn,
+  .bottom-dock .mic-btn,
+  .dock-action-btn,
+  .dock-icon-mini-btn,
+  .mode-switch-menu,
+  .mode-reciter-drawer,
+  .page-scrubber,
+  .modal-backdrop,
+  .modal-sheet,
+  .seg-btn,
+  .setting-toggle-row input[type="checkbox"],
+  .setting-toggle-row input[type="checkbox"]::before,
+  .focus-float-bar,
+  .status-chip {
+    transition: none !important;
+  }
+}
