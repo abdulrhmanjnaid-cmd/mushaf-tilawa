@@ -4822,84 +4822,84 @@ html.theme-transitioning .focus-float-bar {
 /* ===== iOS Liquid Glass Design System & Fluid Spring Motion ===== */
 
 :root {
-  /* True Crystal-Clear Neutral Glass — Warm Mushaf Paper */
-  --lg-surface: rgba(253, 249, 240, 0.48);
-  --lg-popover: rgba(253, 249, 240, 0.4);
-  --lg-sheet: rgba(252, 248, 238, 0.62);
-  --lg-pill: rgba(255, 253, 248, 0.56);
-  --lg-card-bg: rgba(255, 253, 248, 0.44);
-  --lg-card-border: rgba(138, 106, 52, 0.16);
-  --lg-card-rim: rgba(255, 255, 255, 0.85);
+  /* Balanced Creamy Frosted Glass — Warm Mushaf Paper */
+  --lg-surface: rgba(253, 249, 240, 0.68);
+  --lg-popover: rgba(253, 249, 240, 0.74);
+  --lg-sheet: rgba(252, 248, 238, 0.78);
+  --lg-pill: rgba(255, 253, 248, 0.64);
+  --lg-card-bg: rgba(255, 253, 248, 0.56);
+  --lg-card-border: rgba(138, 106, 52, 0.17);
+  --lg-card-rim: rgba(255, 255, 255, 0.86);
   --lg-pill-active: rgba(29, 154, 108, 0.16);
-  --lg-border: rgba(138, 106, 52, 0.22);
-  --lg-rim-top: rgba(255, 255, 255, 0.92);
-  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.01) 52%, rgba(255, 255, 255, 0.09) 100%);
-  --lg-shadow: 0 8px 24px rgba(46, 36, 18, 0.1), 0 2px 6px rgba(46, 36, 18, 0.05);
-  --lg-shadow-float: 0 18px 42px rgba(46, 36, 18, 0.16), 0 4px 10px rgba(46, 36, 18, 0.06);
+  --lg-border: rgba(138, 106, 52, 0.24);
+  --lg-rim-top: rgba(255, 255, 255, 0.94);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.02) 52%, rgba(255, 255, 255, 0.1) 100%);
+  --lg-shadow: 0 8px 24px rgba(46, 36, 18, 0.11), 0 2px 6px rgba(46, 36, 18, 0.05);
+  --lg-shadow-float: 0 18px 42px rgba(46, 36, 18, 0.17), 0 4px 10px rgba(46, 36, 18, 0.07);
   --lg-shadow-pill: 0 3px 10px rgba(46, 36, 18, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.88);
   --lg-btn-grad: linear-gradient(135deg, #34b582 0%, #1d875f 100%);
   --lg-btn-border: rgba(255, 255, 255, 0.48);
   --lg-blur: 14px;
-  --lg-blur-sheet: 18px;
-  --lg-sat: 185%;
+  --lg-blur-sheet: 22px;
+  --lg-sat: 180%;
   --lg-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --lg-spring-pop: cubic-bezier(0.32, 1.24, 0.6, 1);
-  --lg-toast-bg: rgba(22, 26, 30, 0.68);
+  --lg-toast-bg: rgba(22, 26, 30, 0.74);
   --lg-toast-border: rgba(255, 255, 255, 0.24);
 }
 
 [data-theme="light"] {
-  /* True Crystal-Clear Neutral Glass — Pure Light */
-  --lg-surface: rgba(255, 255, 255, 0.48);
-  --lg-popover: rgba(255, 255, 255, 0.38);
-  --lg-sheet: rgba(255, 255, 255, 0.6);
-  --lg-pill: rgba(255, 255, 255, 0.64);
-  --lg-card-bg: rgba(255, 255, 255, 0.48);
+  /* Balanced Creamy Frosted Glass — Pure Light */
+  --lg-surface: rgba(255, 255, 255, 0.68);
+  --lg-popover: rgba(255, 255, 255, 0.72);
+  --lg-sheet: rgba(255, 255, 255, 0.76);
+  --lg-pill: rgba(255, 255, 255, 0.72);
+  --lg-card-bg: rgba(255, 255, 255, 0.58);
   --lg-card-border: rgba(15, 23, 42, 0.12);
   --lg-card-rim: rgba(255, 255, 255, 0.96);
   --lg-pill-active: rgba(34, 176, 125, 0.16);
   --lg-border: rgba(15, 23, 42, 0.16);
   --lg-rim-top: rgba(255, 255, 255, 0.98);
-  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.02) 52%, rgba(255, 255, 255, 0.1) 100%);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.03) 52%, rgba(255, 255, 255, 0.12) 100%);
   --lg-shadow: 0 8px 24px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
   --lg-shadow-float: 0 18px 44px rgba(15, 23, 42, 0.16), 0 4px 10px rgba(15, 23, 42, 0.06);
   --lg-shadow-pill: 0 3px 10px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.96);
   --lg-btn-grad: linear-gradient(135deg, #32b884 0%, #19825c 100%);
   --lg-btn-border: rgba(255, 255, 255, 0.52);
-  --lg-toast-bg: rgba(20, 24, 28, 0.68);
+  --lg-toast-bg: rgba(20, 24, 28, 0.74);
   --lg-toast-border: rgba(255, 255, 255, 0.24);
 }
 
 [data-theme="dark"] {
-  /* True Crystal-Clear Smoked Glass — Zero Green Cast */
-  --lg-surface: rgba(20, 24, 28, 0.44);
-  --lg-popover: rgba(18, 22, 26, 0.38);
-  --lg-sheet: rgba(18, 22, 26, 0.54);
+  /* Balanced Neutral Smoked Frosted Glass — Zero Green Cast */
+  --lg-surface: rgba(22, 26, 30, 0.62);
+  --lg-popover: rgba(22, 26, 30, 0.68);
+  --lg-sheet: rgba(20, 24, 28, 0.72);
   --lg-pill: rgba(255, 255, 255, 0.085);
-  --lg-card-bg: rgba(255, 255, 255, 0.06);
+  --lg-card-bg: rgba(255, 255, 255, 0.065);
   --lg-card-border: rgba(255, 255, 255, 0.14);
   --lg-card-rim: rgba(255, 255, 255, 0.18);
   --lg-pill-active: rgba(46, 194, 139, 0.22);
   --lg-border: rgba(255, 255, 255, 0.2);
   --lg-rim-top: rgba(255, 255, 255, 0.3);
-  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(255, 255, 255, 0.04) 100%);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(255, 255, 255, 0.04) 100%);
   --lg-shadow: 0 10px 28px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.24);
   --lg-shadow-float: 0 20px 48px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.32);
   --lg-shadow-pill: 0 3px 10px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   --lg-btn-grad: linear-gradient(135deg, #5ec496 0%, #2b8e67 62%, #1d6d4e 100%);
   --lg-btn-border: rgba(220, 250, 234, 0.4);
   --lg-blur: 14px;
-  --lg-blur-sheet: 18px;
-  --lg-sat: 185%;
-  --lg-toast-bg: rgba(22, 26, 30, 0.64);
+  --lg-blur-sheet: 22px;
+  --lg-sat: 180%;
+  --lg-toast-bg: rgba(22, 26, 30, 0.72);
   --lg-toast-border: rgba(255, 255, 255, 0.22);
 }
 
 [data-theme="dark"][data-dark-comfort="true"] {
-  /* True Neutral Calm Glass — Low-Contrast Night */
-  --lg-surface: rgba(24, 28, 32, 0.56);
-  --lg-popover: rgba(22, 26, 30, 0.52);
-  --lg-sheet: rgba(22, 26, 30, 0.66);
+  /* Balanced Neutral Calm Glass — Low-Contrast Night */
+  --lg-surface: rgba(24, 28, 32, 0.72);
+  --lg-popover: rgba(24, 28, 32, 0.76);
+  --lg-sheet: rgba(22, 26, 30, 0.8);
   --lg-pill: rgba(255, 255, 255, 0.06);
   --lg-card-bg: rgba(255, 255, 255, 0.045);
   --lg-card-border: rgba(255, 255, 255, 0.11);
@@ -4913,7 +4913,7 @@ html.theme-transitioning .focus-float-bar {
   --lg-shadow-pill: 0 3px 10px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --lg-btn-grad: linear-gradient(135deg, #439e77 0%, #257253 100%);
   --lg-btn-border: rgba(200, 232, 216, 0.24);
-  --lg-toast-bg: rgba(26, 30, 34, 0.72);
+  --lg-toast-bg: rgba(26, 30, 34, 0.78);
   --lg-toast-border: rgba(255, 255, 255, 0.15);
 }
 
@@ -4932,8 +4932,8 @@ html.theme-transitioning .focus-float-bar {
   z-index: 25;
   pointer-events: none;
   transition:
-    transform 0.28s var(--lg-spring),
-    opacity 0.2s ease;
+    transform 0.24s var(--lg-spring),
+    opacity 0.18s ease;
 }
 
 .top-bar > * {
@@ -4955,8 +4955,8 @@ html.theme-transitioning .focus-float-bar {
 .mushaf-page-frame {
   padding: calc(env(safe-area-inset-top, 0px) + 58px) 9px calc(env(safe-area-inset-bottom, 0px) + 90px);
   transition:
-    padding-top 0.28s var(--lg-spring),
-    padding-bottom 0.28s var(--lg-spring);
+    padding-top 0.24s var(--lg-spring),
+    padding-bottom 0.24s var(--lg-spring);
 }
 
 .app-shell.focus-mode .mushaf-page-frame {
@@ -4974,7 +4974,6 @@ html.theme-transitioning .focus-float-bar {
   padding-top: 6px;
 }
 
-/* Lightweight specular glass pills in top bar (no real-time blur cost during page turns) */
 .top-bar .icon-btn {
   width: 38px;
   height: 38px;
@@ -4985,10 +4984,10 @@ html.theme-transitioning .focus-float-bar {
   border: 1px solid var(--lg-border);
   box-shadow: var(--lg-shadow-pill);
   transition:
-    transform 0.2s var(--lg-spring-pop),
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 
 .top-bar .icon-btn:active {
@@ -5020,9 +5019,9 @@ html.theme-transitioning .focus-float-bar {
   border: 1px solid var(--lg-border);
   box-shadow: var(--lg-shadow-pill);
   transition:
-    transform 0.2s var(--lg-spring-pop),
-    background-color 0.16s ease,
-    border-color 0.16s ease;
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease,
+    border-color 0.14s ease;
 }
 
 .meta-pill:active {
@@ -5037,7 +5036,7 @@ html.theme-transitioning .focus-float-bar {
   box-shadow: none;
 }
 
-/* 2. True Translucent Glass Bottom Dock & Refined Mic Orb */
+/* 2. Frosted Glass Bottom Dock & Refined Mic Orb */
 .bottom-dock {
   border-radius: 28px;
   background: var(--lg-sheen), var(--lg-surface);
@@ -5048,8 +5047,8 @@ html.theme-transitioning .focus-float-bar {
     inset 0 1px 0 var(--lg-rim-top),
     var(--lg-shadow);
   transition:
-    transform 0.3s var(--lg-spring),
-    opacity 0.2s ease;
+    transform 0.24s var(--lg-spring),
+    opacity 0.18s ease;
 }
 
 .dock-progress-line {
@@ -5061,7 +5060,7 @@ html.theme-transitioning .focus-float-bar {
 
 .dock-progress-line #progress-fill {
   background: linear-gradient(90deg, var(--accent-deep), var(--accent));
-  transition: width 0.26s var(--lg-spring);
+  transition: width 0.22s var(--lg-spring);
 }
 
 .bottom-dock .mic-btn {
@@ -5074,9 +5073,7 @@ html.theme-transitioning .focus-float-bar {
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     0 8px 20px color-mix(in srgb, var(--accent) 32%, transparent),
     0 2px 6px rgba(0, 0, 0, 0.14);
-  transition:
-    transform 0.22s var(--lg-spring-pop),
-    box-shadow 0.22s ease;
+  transition: transform 0.18s var(--lg-spring-pop);
 }
 
 .bottom-dock .mic-btn:active {
@@ -5095,10 +5092,10 @@ html.theme-transitioning .focus-float-bar {
 .dock-action-btn {
   border-radius: 999px;
   transition:
-    transform 0.2s var(--lg-spring-pop),
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 
 .dock-action-btn:active {
@@ -5129,9 +5126,8 @@ html.theme-transitioning .focus-float-bar {
   border: 1px solid var(--lg-card-border);
   box-shadow: inset 0 1px 0 var(--lg-card-rim);
   transition:
-    transform 0.2s var(--lg-spring-pop),
-    background-color 0.16s ease,
-    border-color 0.16s ease;
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease;
 }
 
 .dock-icon-mini-btn:active {
@@ -5145,7 +5141,7 @@ html.theme-transitioning .focus-float-bar {
   box-shadow: inset 0 1px 0 var(--lg-rim-top);
 }
 
-/* 3. Crystal-Clear Frosted Glass Mode Switcher & Page Scrubber (Matching Modal Glass) */
+/* 3. Real Frosted Glass Mode Switcher & Page Scrubber (NO backface-visibility/will-change so Chromium renders real blur!) */
 .mode-switch-menu {
   border-radius: 24px;
   padding: 10px;
@@ -5156,27 +5152,26 @@ html.theme-transitioning .focus-float-bar {
   box-shadow:
     inset 0 1px 0 var(--lg-rim-top),
     var(--lg-shadow-float);
-  transform: translate3d(0, 10px, 0) scale(0.95);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  transform: translateY(10px) scale(0.95);
+  will-change: auto;
   transition:
     opacity 0.18s ease,
-    transform 0.24s var(--lg-spring),
-    visibility 0.24s;
+    transform 0.22s var(--lg-spring),
+    visibility 0.22s;
 }
 
 .mode-switch-menu.is-open {
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translateY(0) scale(1);
 }
 
 .mode-menu-item {
   border-radius: 14px;
   border: 1px solid transparent;
   transition:
-    transform 0.18s var(--lg-spring),
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
 }
 
 .mode-menu-item:active {
@@ -5191,8 +5186,8 @@ html.theme-transitioning .focus-float-bar {
 
 .mode-reciter-drawer {
   transition:
-    grid-template-rows 0.24s var(--lg-spring),
-    opacity 0.18s ease;
+    grid-template-rows 0.22s var(--lg-spring),
+    opacity 0.16s ease;
 }
 
 .mode-reciter-pill {
@@ -5201,10 +5196,9 @@ html.theme-transitioning .focus-float-bar {
   border: 1px solid var(--lg-card-border);
   box-shadow: inset 0 1px 0 var(--lg-card-rim);
   transition:
-    transform 0.18s var(--lg-spring),
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease,
+    border-color 0.14s ease;
 }
 
 .mode-reciter-pill:active {
@@ -5216,7 +5210,6 @@ html.theme-transitioning .focus-float-bar {
   border-color: color-mix(in srgb, var(--primary) 46%, transparent);
 }
 
-/* Page Scrubber — True Crystal-Clear Frosted Glass + Smooth GPU Enter/Exit */
 .page-scrubber {
   border-radius: 24px;
   background: var(--lg-sheen), var(--lg-popover);
@@ -5226,17 +5219,15 @@ html.theme-transitioning .focus-float-bar {
   box-shadow:
     inset 0 1px 0 var(--lg-rim-top),
     var(--lg-shadow-float);
-  transform: translate3d(-50%, 12px, 0) scale(0.95);
-  will-change: transform, opacity;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  transform: translate(-50%, 12px) scale(0.95);
+  will-change: auto;
   transition:
     opacity 0.18s ease,
-    transform 0.24s var(--lg-spring);
+    transform 0.22s var(--lg-spring);
 }
 
 .page-scrubber.is-open {
-  transform: translate3d(-50%, 0, 0) scale(1);
+  transform: translate(-50%, 0) scale(1);
 }
 
 .scrubber-step-btn {
@@ -5244,14 +5235,14 @@ html.theme-transitioning .focus-float-bar {
   background: var(--lg-card-bg);
   border: 1px solid var(--lg-card-border);
   box-shadow: inset 0 1px 0 var(--lg-card-rim);
-  transition: transform 0.18s var(--lg-spring), background-color 0.14s ease;
+  transition: transform 0.16s var(--lg-spring), background-color 0.14s ease;
 }
 
 .scrubber-step-btn:active {
   transform: scale(0.9);
 }
 
-/* 4. Floating Micro-Pills (Zero blur inside sliding Mushaf page for 60fps swipes) */
+/* 4. Floating Micro-Pills */
 .footer-page-num {
   background: var(--lg-sheen), var(--lg-pill);
   backdrop-filter: none;
@@ -5259,8 +5250,8 @@ html.theme-transitioning .focus-float-bar {
   border: 1px solid var(--lg-border);
   box-shadow: var(--lg-shadow-pill);
   transition:
-    transform 0.2s var(--lg-spring),
-    background-color 0.16s ease;
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease;
 }
 
 .footer-page-num:active {
@@ -5274,8 +5265,8 @@ html.theme-transitioning .focus-float-bar {
     inset 0 1px 0 var(--lg-rim-top),
     0 5px 16px rgba(0, 0, 0, 0.1);
   transition:
-    opacity 0.2s ease,
-    transform 0.24s var(--lg-spring);
+    opacity 0.18s ease,
+    transform 0.22s var(--lg-spring);
 }
 
 .toast {
@@ -5290,7 +5281,7 @@ html.theme-transitioning .focus-float-bar {
 }
 
 .toast.toast-error {
-  background: rgba(185, 45, 34, 0.82);
+  background: rgba(185, 45, 34, 0.84);
   border-color: rgba(255, 195, 190, 0.34);
 }
 
@@ -5304,8 +5295,8 @@ html.theme-transitioning .focus-float-bar {
     var(--lg-shadow);
   padding: 5px;
   transition:
-    opacity 0.2s ease,
-    transform 0.26s var(--lg-spring);
+    opacity 0.18s ease,
+    transform 0.24s var(--lg-spring);
 }
 
 .focus-mic-btn {
@@ -5358,13 +5349,13 @@ html.theme-transitioning .focus-float-bar {
     inset 0 1px 0 color-mix(in srgb, #ffffff 32%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--primary) 20%, transparent);
   transition:
-    transform 0.34s var(--lg-spring),
-    width 0.34s var(--lg-spring),
-    height 0.34s var(--lg-spring),
-    opacity 0.2s ease;
+    transform 0.32s var(--lg-spring),
+    width 0.32s var(--lg-spring),
+    height 0.32s var(--lg-spring),
+    opacity 0.18s ease;
 }
 
-/* 5. Butter-Smooth 60fps Frosted Glass Modal Windows + Separated Glass Cards */
+/* 5. Creamy Frosted Glass Modal Windows (Real blur restored + Fast GPU open/close) */
 .app-shell.sheet-open {
   transform: none;
   border-radius: 0;
@@ -5372,26 +5363,26 @@ html.theme-transitioning .focus-float-bar {
 
 .modal-backdrop {
   padding: 0 8px max(10px, env(safe-area-inset-bottom, 0px));
-  background: rgba(15, 23, 42, 0.22);
+  background: rgba(15, 23, 42, 0.26);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   will-change: opacity;
-  transition: opacity 0.22s ease;
+  transition: opacity 0.18s ease;
 }
 
 [data-theme="dark"] .modal-backdrop {
-  background: rgba(0, 0, 0, 0.42);
+  background: rgba(0, 0, 0, 0.46);
 }
 
 .modal-backdrop.is-open {
   opacity: 1;
-  background: rgba(15, 23, 42, 0.22);
+  background: rgba(15, 23, 42, 0.26);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 
 [data-theme="dark"] .modal-backdrop.is-open {
-  background: rgba(0, 0, 0, 0.42);
+  background: rgba(0, 0, 0, 0.46);
 }
 
 .modal-sheet {
@@ -5407,15 +5398,13 @@ html.theme-transitioning .focus-float-bar {
   box-shadow:
     inset 0 1px 0 var(--lg-rim-top),
     var(--lg-shadow-float);
-  transform: translate3d(0, 104%, 0);
-  will-change: transform;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  transition: transform 0.34s var(--lg-spring);
+  transform: translateY(104%);
+  will-change: auto;
+  transition: transform 0.26s var(--lg-spring);
 }
 
 .modal-backdrop.is-open .modal-sheet {
-  transform: translate3d(0, 0, 0);
+  transform: translateY(0);
 }
 
 .modal-sheet::before {
@@ -5433,14 +5422,13 @@ html.theme-transitioning .focus-float-bar {
   background: var(--lg-card-bg);
   border: 1px solid var(--lg-card-border);
   box-shadow: inset 0 1px 0 var(--lg-card-rim);
-  transition: transform 0.18s var(--lg-spring), background-color 0.14s ease;
+  transition: transform 0.16s var(--lg-spring), background-color 0.14s ease;
 }
 
 .close-btn:active {
   transform: scale(0.9);
 }
 
-/* Unified Translucent Frosted Inputs (Search + Page Jump) */
 .search-input-wrap input,
 .jump-inline input,
 .jump-controls input {
@@ -5448,7 +5436,7 @@ html.theme-transitioning .focus-float-bar {
   background: var(--lg-card-bg);
   border: 1px solid var(--lg-card-border);
   box-shadow: inset 0 1px 0 var(--lg-card-rim);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .search-input-wrap input:focus,
@@ -5464,7 +5452,6 @@ html.theme-transitioning .focus-float-bar {
   border-bottom-color: var(--lg-card-border);
 }
 
-/* Separated Frosted Glass Cards for Index List & Settings Groups */
 .index-list {
   padding: 10px 14px 20px;
 }
@@ -5477,9 +5464,9 @@ html.theme-transitioning .focus-float-bar {
   border: 1px solid var(--lg-card-border);
   box-shadow: inset 0 1px 0 var(--lg-card-rim);
   transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    transform 0.18s var(--lg-spring);
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.16s var(--lg-spring);
 }
 
 .index-row:active {
@@ -5520,10 +5507,7 @@ html.theme-transitioning .focus-float-bar {
   background: transparent;
   border-radius: 11px;
   padding: 9px 6px;
-  transition:
-    transform 0.18s var(--lg-spring),
-    background-color 0.18s ease,
-    color 0.16s ease;
+  transition: transform 0.14s var(--lg-spring);
 }
 
 .seg-btn:active {
@@ -5539,7 +5523,6 @@ html.theme-transitioning .focus-float-bar {
     0 4px 12px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-/* Pure-CSS iOS Liquid Glass Toggle Switches */
 .setting-toggle-row input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
@@ -5552,9 +5535,7 @@ html.theme-transitioning .focus-float-bar {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14);
   cursor: pointer;
   flex-shrink: 0;
-  transition:
-    background-color 0.22s var(--lg-spring),
-    border-color 0.22s ease;
+  transition: background-color 0.2s var(--lg-spring);
 }
 
 .setting-toggle-row input[type="checkbox"]::before {
@@ -5567,7 +5548,7 @@ html.theme-transitioning .focus-float-bar {
   border-radius: 50%;
   background: linear-gradient(180deg, #ffffff 0%, #f1f5f3 100%);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
-  transition: transform 0.24s var(--lg-spring-pop);
+  transition: transform 0.22s var(--lg-spring-pop);
 }
 
 .setting-toggle-row input[type="checkbox"]:checked {
@@ -5587,7 +5568,7 @@ html.theme-transitioning .focus-float-bar {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
     0 4px 14px color-mix(in srgb, var(--accent) 28%, transparent);
-  transition: transform 0.18s var(--lg-spring);
+  transition: transform 0.16s var(--lg-spring);
 }
 
 .primary-small-btn:active {
@@ -5599,7 +5580,7 @@ html.theme-transitioning .focus-float-bar {
   background: var(--lg-pill-active);
   border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
   box-shadow: inset 0 1px 0 var(--lg-card-rim);
-  transition: transform 0.18s var(--lg-spring), background-color 0.16s ease;
+  transition: transform 0.16s var(--lg-spring);
 }
 
 .secondary-full-btn:active {
@@ -5614,37 +5595,31 @@ html.theme-transitioning .focus-float-bar {
   box-shadow: inset 0 1px 0 var(--lg-card-rim);
 }
 
-/* 6. 60fps GPU Layer Isolation for Page Turns, Focus Mode & Instant Theme Switching */
+/* 6. Maximum Mobile Smoothness: Crisp Page Turns + Instant Lag-Free Theme Switching */
 .mushaf-stage {
   contain: layout paint;
 }
 
-.mushaf-page,
-.page-turn-ghost {
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
 .page-turn-ghost.ghost-spread-next,
 .page-turn-ghost.ghost-spread-prev {
-  box-shadow: 0 0 14px rgba(0, 0, 0, 0.08);
-  animation-duration: 0.28s;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.08);
+  animation-duration: 0.26s;
 }
 
 .mushaf-page.turn-spread-next,
 .mushaf-page.turn-spread-prev {
-  animation-duration: 0.28s;
+  animation-duration: 0.26s;
 }
 
 .page-turn-ghost.ghost-leaf-next,
 .page-turn-ghost.ghost-leaf-prev {
-  box-shadow: 0 0 18px rgba(0, 0, 0, 0.12);
-  animation-duration: 0.3s;
+  box-shadow: 0 0 16px rgba(0, 0, 0, 0.12);
+  animation-duration: 0.28s;
 }
 
 .mushaf-page.turn-leaf-next,
 .mushaf-page.turn-leaf-prev {
-  animation-duration: 0.3s;
+  animation-duration: 0.28s;
 }
 
 .app-shell.focus-transitioning .top-bar,
@@ -5655,20 +5630,12 @@ html.theme-transitioning .focus-float-bar {
   -webkit-backdrop-filter: none;
 }
 
-/* Keep theme switching ultra-snappy (never animate expensive box-shadow on blurred cards) */
+/* Instant zero-stutter theme switch (eliminates multi-element blur re-raster stall in Settings) */
 html.theme-transitioning,
-html.theme-transitioning body,
-html.theme-transitioning .app-shell,
-html.theme-transitioning .mushaf-stage,
-html.theme-transitioning .mushaf-page,
-html.theme-transitioning .bottom-dock,
-html.theme-transitioning .modal-sheet,
-html.theme-transitioning .setting-group,
-html.theme-transitioning .index-row {
-  transition:
-    background-color 0.2s ease,
-    color 0.18s ease,
-    border-color 0.2s ease !important;
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
