@@ -4825,7 +4825,7 @@ html.theme-transitioning .focus-float-bar {
   /* Balanced Creamy Frosted Glass — Warm Mushaf Paper */
   --lg-surface: rgba(253, 249, 240, 0.68);
   --lg-popover: rgba(253, 249, 240, 0.74);
-  --lg-sheet: rgba(252, 248, 238, 0.78);
+  --lg-sheet: rgba(252, 248, 238, 0.88);
   --lg-pill: rgba(255, 253, 248, 0.64);
   --lg-card-bg: rgba(255, 253, 248, 0.56);
   --lg-card-border: rgba(138, 106, 52, 0.17);
@@ -4852,7 +4852,7 @@ html.theme-transitioning .focus-float-bar {
   /* Balanced Creamy Frosted Glass — Pure Light */
   --lg-surface: rgba(255, 255, 255, 0.68);
   --lg-popover: rgba(255, 255, 255, 0.72);
-  --lg-sheet: rgba(255, 255, 255, 0.76);
+  --lg-sheet: rgba(255, 255, 255, 0.88);
   --lg-pill: rgba(255, 255, 255, 0.72);
   --lg-card-bg: rgba(255, 255, 255, 0.58);
   --lg-card-border: rgba(15, 23, 42, 0.12);
@@ -4874,7 +4874,7 @@ html.theme-transitioning .focus-float-bar {
   /* Balanced Neutral Smoked Frosted Glass — Zero Green Cast */
   --lg-surface: rgba(22, 26, 30, 0.62);
   --lg-popover: rgba(22, 26, 30, 0.68);
-  --lg-sheet: rgba(20, 24, 28, 0.72);
+  --lg-sheet: rgba(20, 24, 28, 0.82);
   --lg-pill: rgba(255, 255, 255, 0.085);
   --lg-card-bg: rgba(255, 255, 255, 0.065);
   --lg-card-border: rgba(255, 255, 255, 0.14);
@@ -5363,10 +5363,10 @@ html.theme-transitioning .focus-float-bar {
 
 .modal-backdrop {
   padding: 0 8px max(10px, env(safe-area-inset-bottom, 0px));
-  background: rgba(15, 23, 42, 0.26);
+  background: rgba(15, 23, 42, 0.28);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  will-change: opacity;
+  will-change: auto;
   transition: opacity 0.18s ease;
 }
 
@@ -5659,4 +5659,26 @@ html.theme-transitioning *::after {
   .status-chip {
     transition: none !important;
   }
+}
+/* High-legibility frosted glass card for Ayah Action Modal (Light, Paper & Dark) */
+#modal-ayah .modal-sheet {
+  background: var(--lg-sheen), var(--lg-sheet);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+}
+
+#modal-ayah .ayah-sheet-text {
+  background: var(--lg-card-bg);
+  border: 1px solid var(--lg-card-border);
+  box-shadow: inset 0 1px 0 var(--lg-card-rim);
+  border-radius: 20px;
+}
+
+[data-theme="light"] #modal-ayah .ayah-sheet-text,
+:root #modal-ayah .ayah-sheet-text {
+  background: rgba(255, 255, 255, 0.76);
+}
+
+[data-theme="dark"] #modal-ayah .ayah-sheet-text {
+  background: rgba(255, 255, 255, 0.07);
 }
