@@ -5682,3 +5682,51 @@ html.theme-transitioning *::after {
 [data-theme="dark"] #modal-ayah .ayah-sheet-text {
   background: rgba(255, 255, 255, 0.07);
 }
+/* Crystal Liquid Glass Ayah Number Medallions (Paint-Only: Zero Layout/Baseline Shift) */
+.ayah-number {
+  color: color-mix(in srgb, var(--gold) 92%, #4a3208);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    color-mix(in srgb, var(--gold) 14%, rgba(255, 255, 255, 0.42)) 52%,
+    color-mix(in srgb, var(--gold) 24%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 1.2px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1px 2px color-mix(in srgb, var(--gold) 28%, transparent),
+    inset 0 0 0 1.1px color-mix(in srgb, var(--gold) 76%, transparent),
+    0 2px 5px color-mix(in srgb, var(--gold) 22%, rgba(0, 0, 0, 0.08));
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="dark"] .ayah-number {
+  color: #ebd08c;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 246, 224, 0.2) 0%,
+    color-mix(in srgb, var(--gold) 15%, rgba(255, 255, 255, 0.04)) 55%,
+    rgba(0, 0, 0, 0.24) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.8px rgba(255, 248, 228, 0.42),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.36),
+    inset 0 0 0 1.1px color-mix(in srgb, var(--gold) 68%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.38);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+[data-theme="dark"][data-dark-comfort="true"] .ayah-number {
+  color: var(--gold);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 246, 224, 0.11) 0%,
+    color-mix(in srgb, var(--gold) 10%, rgba(255, 255, 255, 0.02)) 58%,
+    rgba(0, 0, 0, 0.18) 100%
+  );
+  box-shadow:
+    inset 0 1px 0.8px rgba(255, 248, 228, 0.22),
+    inset 0 -1px 1.5px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px color-mix(in srgb, var(--gold) 52%, transparent),
+    0 1px 4px rgba(0, 0, 0, 0.3);
+  text-shadow: none;
+}
