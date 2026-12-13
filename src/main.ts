@@ -1921,7 +1921,7 @@ function applyDarkLowContrast(enabled: boolean): void {
   if (settings.theme === "dark") {
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", enabled ? "#181c1f" : "#141a1e");
+      ?.setAttribute("content", enabled ? "#131920" : "#0d141c");
   }
   saveSettings(settings);
 }
@@ -1931,9 +1931,9 @@ function applyTheme(theme: ThemeMode): void {
   settings.theme = theme;
   document.documentElement.setAttribute("data-theme", theme);
   const themeColors: Record<ThemeMode, string> = {
-    paper: "#fbf7ed",
-    light: "#ffffff",
-    dark: settings.darkLowContrast ? "#181c1f" : "#141a1e",
+    paper: "#f4f1ea",
+    light: "#f1f5f9",
+    dark: settings.darkLowContrast ? "#131920" : "#0d141c",
   };
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", themeColors[theme]);
   document.querySelectorAll<HTMLButtonElement>("#theme-selector .seg-btn").forEach((btn) => {
