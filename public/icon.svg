@@ -1,38 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="مصحف المراجعة — تلاوة">
   <defs>
-    <!-- Deep Emerald-Sapphire Atmospheric Backdrop -->
+    <!-- Deep Nordic Slate Atmospheric Backdrop -->
     <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0b241c"/>
-      <stop offset="52%" stop-color="#113b2d"/>
-      <stop offset="100%" stop-color="#071913"/>
+      <stop offset="0%" stop-color="#0b1622"/>
+      <stop offset="52%" stop-color="#152b40"/>
+      <stop offset="100%" stop-color="#09121c"/>
     </linearGradient>
 
-    <!-- Soft Internal Caustic Light Orbs behind the Glass -->
-    <radialGradient id="orbMint" cx="0.24" cy="0.2" r="0.62">
-      <stop offset="0%" stop-color="#5cf2b8" stop-opacity="0.46"/>
-      <stop offset="48%" stop-color="#22b07d" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#22b07d" stop-opacity="0"/>
+    <!-- Soft Internal Glacial Ice Blue & Champagne Gold Caustics -->
+    <radialGradient id="orbIce" cx="0.24" cy="0.2" r="0.64">
+      <stop offset="0%" stop-color="#87d8ff" stop-opacity="0.46"/>
+      <stop offset="48%" stop-color="#3882a8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#3882a8" stop-opacity="0"/>
     </radialGradient>
 
     <radialGradient id="orbGold" cx="0.82" cy="0.82" r="0.56">
-      <stop offset="0%" stop-color="#f2cd7a" stop-opacity="0.34"/>
-      <stop offset="50%" stop-color="#c4943e" stop-opacity="0.1"/>
-      <stop offset="100%" stop-color="#c4943e" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#ebd298" stop-opacity="0.28"/>
+      <stop offset="50%" stop-color="#a88c52" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#a88c52" stop-opacity="0"/>
     </radialGradient>
 
     <!-- Sculpted Crystal Liquid Glass Outer Plate -->
     <linearGradient id="glassPlate" x1="0.1" y1="0" x2="0.9" y2="1">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="40%" stop-color="#d8fff0" stop-opacity="0.09"/>
-      <stop offset="72%" stop-color="#ffffff" stop-opacity="0.05"/>
-      <stop offset="100%" stop-color="#a8f5d6" stop-opacity="0.18"/>
+      <stop offset="42%" stop-color="#d8f0ff" stop-opacity="0.1"/>
+      <stop offset="74%" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#a8dcf5" stop-opacity="0.18"/>
     </linearGradient>
 
     <linearGradient id="glassRim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.82"/>
-      <stop offset="42%" stop-color="#b8f5dc" stop-opacity="0.28"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.84"/>
+      <stop offset="42%" stop-color="#bae4fa" stop-opacity="0.32"/>
       <stop offset="75%" stop-color="#ffffff" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#f4dca2" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#e8d4a6" stop-opacity="0.48"/>
     </linearGradient>
 
     <!-- Top Specular Glass Reflection Arc -->
@@ -43,77 +43,78 @@
 
     <!-- Frosted Crystal Book Pages -->
     <linearGradient id="pageRight" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.94"/>
-      <stop offset="65%" stop-color="#eef9f4" stop-opacity="0.84"/>
-      <stop offset="100%" stop-color="#d3eee2" stop-opacity="0.78"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="65%" stop-color="#eef6fb" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#d3e6f2" stop-opacity="0.8"/>
     </linearGradient>
 
     <linearGradient id="pageLeft" x1="1" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.96"/>
-      <stop offset="65%" stop-color="#f2fbf7" stop-opacity="0.88"/>
-      <stop offset="100%" stop-color="#d8f1e6" stop-opacity="0.8"/>
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.97"/>
+      <stop offset="65%" stop-color="#f2f8fc" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#d8eaf5" stop-opacity="0.82"/>
     </linearGradient>
 
-    <!-- Emerald-Gold Ribbon & Star -->
-    <linearGradient id="goldMint" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fce8b2"/>
-      <stop offset="50%" stop-color="#d9ae58"/>
-      <stop offset="100%" stop-color="#a97c2c"/>
+    <!-- Nordic Champagne Gold Ribbon & Star -->
+    <linearGradient id="champagneGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f8e8be"/>
+      <stop offset="50%" stop-color="#cfb374"/>
+      <stop offset="100%" stop-color="#9e8248"/>
     </linearGradient>
 
-    <linearGradient id="emeraldGlow" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#6ef2be"/>
-      <stop offset="100%" stop-color="#1d9a6c"/>
+    <linearGradient id="iceGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#5ab3de"/>
+      <stop offset="50%" stop-color="#9be0ff"/>
+      <stop offset="100%" stop-color="#5ab3de"/>
     </linearGradient>
 
     <filter id="softShadow" x="-15%" y="-15%" width="130%" height="135%">
-      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#03100b" flood-opacity="0.48"/>
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#040b14" flood-opacity="0.52"/>
     </filter>
   </defs>
 
   <!-- Base Rounded App Icon Background -->
   <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
-  <rect width="512" height="512" rx="112" fill="url(#orbMint)"/>
+  <rect width="512" height="512" rx="112" fill="url(#orbIce)"/>
   <rect width="512" height="512" rx="112" fill="url(#orbGold)"/>
 
   <!-- Floating Translucent Crystal Glass Frame -->
   <rect x="38" y="38" width="436" height="436" rx="88" fill="url(#glassPlate)" stroke="url(#glassRim)" stroke-width="2.5"/>
   <!-- Top Liquid Glass Specular Glint -->
-  <path d="M 126 42 H 386 C 430 42 466 76 470 118 C 392 152 120 152 42 118 C 46 76 82 42 126 42 Z" fill="url(#topSheen)" opacity="0.7"/>
+  <path d="M 126 42 H 386 C 430 42 466 76 470 118 C 392 152 120 152 42 118 C 46 76 82 42 126 42 Z" fill="url(#topSheen)" opacity="0.72"/>
 
   <!-- Subtle Acoustic Crystal Waves & Luminous 8-Point Medallion -->
   <g fill="none" stroke-linecap="round">
-    <path d="M 192 146 A 74 74 0 0 1 320 146" stroke="#b9f8df" stroke-opacity="0.42" stroke-width="4"/>
-    <path d="M 164 134 A 106 106 0 0 1 348 134" stroke="#ffffff" stroke-opacity="0.22" stroke-width="3"/>
+    <path d="M 192 146 A 74 74 0 0 1 320 146" stroke="#b5e6ff" stroke-opacity="0.46" stroke-width="4"/>
+    <path d="M 164 134 A 106 106 0 0 1 348 134" stroke="#ffffff" stroke-opacity="0.24" stroke-width="3"/>
   </g>
 
   <!-- Rub el Hizb Crystal Star -->
   <g transform="translate(256 142)">
-    <rect x="-15" y="-15" width="30" height="30" rx="5" fill="url(#goldMint)" opacity="0.92"/>
-    <rect x="-15" y="-15" width="30" height="30" rx="5" transform="rotate(45)" fill="url(#goldMint)" opacity="0.92"/>
-    <circle r="7.5" fill="#0d2c21"/>
-    <circle r="3.8" fill="#fce8b2"/>
+    <rect x="-15" y="-15" width="30" height="30" rx="5" fill="url(#champagneGold)" opacity="0.94"/>
+    <rect x="-15" y="-15" width="30" height="30" rx="5" transform="rotate(45)" fill="url(#champagneGold)" opacity="0.94"/>
+    <circle r="7.5" fill="#102336"/>
+    <circle r="3.8" fill="#f8e8be"/>
   </g>
 
   <!-- Sculpted Crystalline Open Mushaf -->
   <g filter="url(#softShadow)">
-    <!-- Translucent Glass Backing Cover -->
+    <!-- Translucent Ice-Blue Glass Backing Cover -->
     <path d="M 96 206 C 148 192 214 198 256 220 C 298 198 364 192 416 206 L 416 364 C 362 350 298 356 256 378 C 214 356 150 350 96 364 Z"
-          fill="#1b7a58" fill-opacity="0.42" stroke="#b9f8df" stroke-opacity="0.45" stroke-width="2"/>
+          fill="#2d7299" fill-opacity="0.44" stroke="#bae6ff" stroke-opacity="0.48" stroke-width="2"/>
 
     <!-- Left Crystal Page -->
     <path d="M 110 198 C 158 186 214 192 254 214 L 254 364 C 214 344 158 338 110 350 Z"
-          fill="url(#pageLeft)" stroke="#ffffff" stroke-opacity="0.88" stroke-width="2"/>
+          fill="url(#pageLeft)" stroke="#ffffff" stroke-opacity="0.9" stroke-width="2"/>
 
     <!-- Right Crystal Page -->
     <path d="M 402 198 C 354 186 298 192 258 214 L 258 364 C 298 344 354 338 402 350 Z"
-          fill="url(#pageRight)" stroke="#ffffff" stroke-opacity="0.85" stroke-width="2"/>
+          fill="url(#pageRight)" stroke="#ffffff" stroke-opacity="0.88" stroke-width="2"/>
 
     <!-- Soft Spine Depth Line -->
-    <line x1="256" y1="214" x2="256" y2="365" stroke="#196b4d" stroke-opacity="0.34" stroke-width="3"/>
+    <line x1="256" y1="214" x2="256" y2="365" stroke="#245c7d" stroke-opacity="0.34" stroke-width="3"/>
 
     <!-- Minimalist Calligraphy Lines on Left Page -->
-    <g stroke="#1b7c59" stroke-opacity="0.34" stroke-width="5.5" stroke-linecap="round">
+    <g stroke="#296d94" stroke-opacity="0.34" stroke-width="5.5" stroke-linecap="round">
       <line x1="136" y1="234" x2="226" y2="241"/>
       <line x1="136" y1="258" x2="226" y2="265"/>
       <line x1="136" y1="282" x2="226" y2="289"/>
@@ -121,18 +122,18 @@
     </g>
 
     <!-- Minimalist Calligraphy Lines on Right Page -->
-    <g stroke="#1b7c59" stroke-opacity="0.34" stroke-width="5.5" stroke-linecap="round">
+    <g stroke="#296d94" stroke-opacity="0.34" stroke-width="5.5" stroke-linecap="round">
       <line x1="286" y1="241" x2="376" y2="234"/>
       <line x1="286" y1="265" x2="376" y2="258"/>
       <line x1="286" y1="289" x2="376" y2="282"/>
       <line x1="302" y1="312" x2="376" y2="306"/>
     </g>
 
-    <!-- Golden-Emerald Glass Bookmark Ribbon -->
+    <!-- Champagne Gold Glass Bookmark Ribbon -->
     <path d="M 246 356 L 266 356 L 266 408 L 256 397 L 246 408 Z"
-          fill="url(#goldMint)" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.5"/>
+          fill="url(#champagneGold)" stroke="#ffffff" stroke-opacity="0.58" stroke-width="1.5"/>
   </g>
 
-  <!-- Subtle Bottom Specular Accent -->
-  <path d="M 186 436 Q 256 446 326 436" fill="none" stroke="url(#emeraldGlow)" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+  <!-- Subtle Bottom Ice-Blue Specular Accent -->
+  <path d="M 186 436 Q 256 446 326 436" fill="none" stroke="url(#iceGlow)" stroke-opacity="0.62" stroke-width="3" stroke-linecap="round"/>
 </svg>
