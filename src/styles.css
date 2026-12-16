@@ -5755,3 +5755,41 @@ html.theme-transitioning *::after {
     0 1px 4px rgba(0, 0, 0, 0.3);
   text-shadow: none;
 }
+
+
+/* === 3-Page Sliding Window (Smooth Pre-Rendered Neighbors) === */
+.mushaf-lines-grid {
+  contain: layout style;
+}
+
+.mushaf-neighbor-page {
+  position: absolute !important;
+  inset: 0 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+  z-index: 3;
+  contain: layout style paint;
+  visibility: hidden;
+  will-change: transform;
+}
+
+.app-shell.focus-mode .mushaf-neighbor-page {
+  top: env(safe-area-inset-top, 0px) !important;
+}
+
+.mushaf-neighbor-page.is-active-neighbor {
+  visibility: visible;
+}
+
+.mushaf-neighbor-page.is-swiping {
+  transition: none !important;
+}
+
+.mushaf-page.is-slide-settling,
+.mushaf-neighbor-page.is-slide-settling {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.mushaf-neighbor-page.is-snap-back {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}

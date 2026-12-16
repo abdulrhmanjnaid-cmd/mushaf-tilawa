@@ -790,6 +790,7 @@ function setFocusMode(enabled: boolean): void {
     }
     elAppShell.classList.remove("focus-transitioning");
     fitMushafToScreen();
+    invalidateNeighborPages();
   }, 290);
 }
 
@@ -1945,9 +1946,11 @@ function applyTheme(theme: ThemeMode): void {
 function applyFontSize(size: number): void {
   settings.fontSize = size;
   document.documentElement.style.setProperty("--mushaf-font-size", `${size}px`);
+  elMushafContent.style.setProperty("--mushaf-font-size", `${size}px`);
   elFontSizeRange.value = String(size);
   elFontSizeVal.textContent = String(size);
   saveSettings(settings);
+  if (settings.layout === "large") invalidateNeighborPages();
 }
 
 const EYE_OPEN_SVG =
@@ -1978,6 +1981,7 @@ function applyHideMode(mode: HideMode, resetCurrentPage = true): void {
   elBtnToggleMode.setAttribute("aria-label", label);
   elBtnToggleMode.title = label;
   saveSettings(settings);
+  invalidateNeighborPages();
 
   if (resetCurrentPage && currentPage) {
     resetHintCounter();
@@ -2386,7 +2390,9 @@ function applyLayout(layout: "mushaf" | "large"): void {
     b.classList.toggle("active", b.dataset.layoutVal === layout);
   });
   saveSettings(settings);
+  clearFontSizeCache();
   if (currentPage) fitMushafToScreen();
+  invalidateNeighborPages();
 }
 
 // يرفع كل علامة وقف فوق تشكيل آخر حرفين من كلمتها بالضبط (قياس حبر الخط عبر canvas)،
@@ -2394,8 +2400,8 @@ function applyLayout(layout: "mushaf" | "large"): void {
 let waqfMeasureCtx: CanvasRenderingContext2D | null = null;
 const COMBINING_RE = /[\u064B-\u065F\u0670\u06D6-\u06ED\u08F0-\u08FF]/;
 
-function positionWaqfMarks(): void {
-  const marks = document.querySelectorAll<HTMLElement>(".waqf-mark");
+function positionWaqfMarks(scope: ParentNode = elMushafContent): void {
+  const marks = scope.querySelectorAll<HTMLElement>(".waqf-mark");
   if (marks.length === 0) return;
   if (!waqfMeasureCtx) waqfMeasureCtx = document.createElement("canvas").getContext("2d");
   const ctx = waqfMeasureCtx;
@@ -2430,73 +2436,456 @@ function positionWaqfMarks(): void {
   });
 }
 
-function fitMushafToScreen(): void {
-  const large = settings.layout === "large";
-  elMushafContent.classList.toggle("large-mode", large);
-  if (large) {
-    pendingPageFit = false;
-    elMushafContent.classList.remove("scrollable-fallback");
-    document.documentElement.style.setProperty("--mushaf-font-size", `${settings.fontSize}px`);
-    positionWaqfMarks();
-    updateWordCursorPill(true);
-    updateListenHighlightBands(true);
-    return;
-  }
-  const grid = elMushafContent.querySelector<HTMLElement>(".mushaf-lines-grid");
-  if (!grid) {
-    elMushafContent.classList.add("scrollable-fallback");
-    return;
-  }
-  elMushafContent.classList.remove("scrollable-fallback");
+// === Font-Size Cache & 3-Page Sliding Window (Prev + Current + Next) + ±5 Data Prefetch ===
+const pageFontSizeCache = new Map<string, number>();
+let lastFittedStageW = 0;
+let lastFittedStageH = 0;
 
-  const containerW = elMushafContent.clientWidth;
-  const containerH = elMushafContent.clientHeight;
-  if (containerW <= 0 || containerH <= 0) return;
+interface NeighborSlot {
+  dir: "prev" | "next";
+  el: HTMLElement;
+  contentEl: HTMLElement;
+  footerNumEl: HTMLElement;
+  pageNum: number | null;
+  ready: boolean;
+  stateSig: string;
+  fontSize: number;
+}
+
+type IdleWin = Window & {
+  requestIdleCallback?: (cb: () => void, opts?: { timeout?: number }) => number;
+  cancelIdleCallback?: (handle: number) => void;
+};
+
+let neighborPrev: NeighborSlot | null = null;
+let neighborNext: NeighborSlot | null = null;
+let neighborIdleHandles: number[] = [];
+let neighborWarmupToken = 0;
+let activeSlideCleanup: (() => void) | null = null;
+
+function clearFontSizeCache(): void {
+  pageFontSizeCache.clear();
+}
+
+function scheduleIdleTask(fn: () => void, timeoutMs = 180): void {
+  const iw = window as IdleWin;
+  if (typeof iw.requestIdleCallback === "function") {
+    const h = iw.requestIdleCallback(fn, { timeout: timeoutMs });
+    neighborIdleHandles.push(h);
+  } else {
+    const h = window.setTimeout(fn, 60);
+    neighborIdleHandles.push(h);
+  }
+}
+
+function cancelPendingNeighborWork(): void {
+  neighborWarmupToken += 1;
+  const iw = window as IdleWin;
+  for (const h of neighborIdleHandles) {
+    if (typeof iw.cancelIdleCallback === "function") {
+      iw.cancelIdleCallback(h);
+    } else {
+      window.clearTimeout(h);
+    }
+  }
+  neighborIdleHandles = [];
+}
+
+function getNeighborStateSig(): string {
+  const w = elMushafContent.clientWidth;
+  const h = elMushafContent.clientHeight;
+  return `${settings.hideMode}|${settings.layout}|${settings.fontSize}|${settings.showMistakes ? 1 : 0}|${w}x${h}`;
+}
+
+function createNeighborSlot(dir: "prev" | "next"): NeighborSlot {
+  const article = document.createElement("article");
+  article.className = "mushaf-page mushaf-neighbor-page page-odd";
+  article.setAttribute("aria-hidden", "true");
+  article.style.transform = dir === "next" ? "translate3d(-100%, 0, 0)" : "translate3d(100%, 0, 0)";
+
+  const frame = document.createElement("div");
+  frame.className = "mushaf-page-frame";
+
+  const contentEl = document.createElement("div");
+  contentEl.className = "mushaf-content";
+
+  const footer = document.createElement("footer");
+  footer.className = "mushaf-footer";
+
+  const footerNumEl = document.createElement("span");
+  footerNumEl.className = "footer-page-num";
+  footerNumEl.textContent = "١";
+
+  footer.appendChild(footerNumEl);
+  frame.appendChild(contentEl);
+  frame.appendChild(footer);
+  article.appendChild(frame);
+  elMushafStage.appendChild(article);
+
+  return {
+    dir,
+    el: article,
+    contentEl,
+    footerNumEl,
+    pageNum: null,
+    ready: false,
+    stateSig: "",
+    fontSize: settings.fontSize,
+  };
+}
+
+function ensureNeighborSlots(): void {
+  if (!neighborPrev) neighborPrev = createNeighborSlot("prev");
+  if (!neighborNext) neighborNext = createNeighborSlot("next");
+}
+
+function resetNeighborSlotTransform(slot: NeighborSlot): void {
+  slot.el.classList.remove("is-active-neighbor", "is-swiping", "is-slide-settling", "is-snap-back");
+  slot.el.style.transform =
+    slot.dir === "next" ? "translate3d(-100%, 0, 0)" : "translate3d(100%, 0, 0)";
+}
+
+function applyInitialNeighborWordStates(contentEl: HTMLElement): void {
+  const hideAll = settings.hideMode === "all";
+  const wordEls = contentEl.querySelectorAll<HTMLSpanElement>(".word-token");
+  wordEls.forEach((el) => {
+    const key = el.dataset.key;
+    el.classList.toggle("revealed", !hideAll);
+    el.classList.toggle("hidden-word", hideAll);
+    const savedWeak = key && settings.showMistakes ? progress.weakSpots[key] : undefined;
+    el.classList.toggle("weak-spot-word", Boolean(savedWeak));
+  });
+}
+
+function populateNeighborSlot(slot: NeighborSlot, targetPageNum: number): void {
+  if (!repo || targetPageNum < 1 || targetPageNum > 604) {
+    slot.ready = false;
+    slot.pageNum = null;
+    slot.contentEl.innerHTML = "";
+    return;
+  }
+  const data = repo.pages.get(targetPageNum);
+  if (!data || !data.lines || data.lines.length === 0) {
+    slot.ready = false;
+    slot.pageNum = null;
+    return;
+  }
+  const sig = getNeighborStateSig();
+  if (slot.ready && slot.pageNum === targetPageNum && slot.stateSig === sig) {
+    return;
+  }
+  slot.el.classList.toggle("page-odd", targetPageNum % 2 === 1);
+  slot.el.classList.toggle("page-even", targetPageNum % 2 === 0);
+  slot.footerNumEl.textContent = toArabicDigits(targetPageNum);
+  slot.contentEl.innerHTML = "";
+  slot.contentEl.appendChild(renderLinesDom(data.lines, targetPageNum));
+  applyInitialNeighborWordStates(slot.contentEl);
+  slot.fontSize = fitMushafContainer(slot.contentEl, targetPageNum, false);
+  slot.pageNum = targetPageNum;
+  slot.stateSig = sig;
+  slot.ready = true;
+}
+
+function scheduleNeighborWarmup(centerPage: number): void {
+  if (!repo) return;
+  cancelPendingNeighborWork();
+  ensureNeighborSlots();
+  const token = neighborWarmupToken;
+
+  // 1. Prefetch authentic line data for ±5 pages in priority order (lightweight JSON in RAM)
+  const prefetchOffsets = [1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
+  for (const offset of prefetchOffsets) {
+    const p = centerPage + offset;
+    if (p < 1 || p > 604) continue;
+    const pData = repo.pages.get(p);
+    if (pData && !pData.lines) {
+      void loadAuthenticPageLines(p, repo.surahNames).then((lines) => {
+        if (lines) pData.lines = lines;
+      });
+    }
+  }
+
+  // 2. Pre-render + pre-fit only the 2 immediate neighbors (±1) during idle slices
+  const nextPage = centerPage < 604 ? centerPage + 1 : null;
+  const prevPage = centerPage > 1 ? centerPage - 1 : null;
+
+  const warmOne = (slot: NeighborSlot | null, target: number | null, thenNext?: () => void) => {
+    if (!slot) {
+      thenNext?.();
+      return;
+    }
+    if (target === null || !repo) {
+      slot.ready = false;
+      slot.pageNum = null;
+      slot.contentEl.innerHTML = "";
+      thenNext?.();
+      return;
+    }
+    const pData = repo.pages.get(target);
+    if (pData?.lines && pData.lines.length > 0) {
+      populateNeighborSlot(slot, target);
+      thenNext?.();
+    } else if (pData) {
+      void loadAuthenticPageLines(target, repo.surahNames).then((lines) => {
+        if (lines) pData.lines = lines;
+        if (token !== neighborWarmupToken || !currentPage || currentPage.pageNumber !== centerPage) return;
+        scheduleIdleTask(() => {
+          if (token !== neighborWarmupToken || !currentPage || currentPage.pageNumber !== centerPage) return;
+          populateNeighborSlot(slot, target);
+        }, 220);
+      });
+      thenNext?.();
+    } else {
+      thenNext?.();
+    }
+  };
+
+  scheduleIdleTask(() => {
+    if (token !== neighborWarmupToken || !currentPage || currentPage.pageNumber !== centerPage) return;
+    warmOne(neighborNext, nextPage, () => {
+      scheduleIdleTask(() => {
+        if (token !== neighborWarmupToken || !currentPage || currentPage.pageNumber !== centerPage) return;
+        warmOne(neighborPrev, prevPage);
+      }, 240);
+    });
+  }, 160);
+}
+
+function invalidateNeighborPages(reschedule = true): void {
+  cancelPendingNeighborWork();
+  if (neighborPrev) {
+    neighborPrev.ready = false;
+    neighborPrev.pageNum = null;
+    neighborPrev.stateSig = "";
+    neighborPrev.contentEl.innerHTML = "";
+    resetNeighborSlotTransform(neighborPrev);
+  }
+  if (neighborNext) {
+    neighborNext.ready = false;
+    neighborNext.pageNum = null;
+    neighborNext.stateSig = "";
+    neighborNext.contentEl.innerHTML = "";
+    resetNeighborSlotTransform(neighborNext);
+  }
+  if (reschedule && currentPage) {
+    scheduleNeighborWarmup(currentPage.pageNumber);
+  }
+}
+
+function flushActiveNeighborSlide(): void {
+  if (activeSlideCleanup) {
+    const fn = activeSlideCleanup;
+    activeSlideCleanup = null;
+    fn();
+  }
+}
+
+function getReadyNeighbor(dir: "prev" | "next", expectedPage: number): NeighborSlot | null {
+  const slot = dir === "next" ? neighborNext : neighborPrev;
+  if (!slot || !slot.ready || slot.pageNum !== expectedPage) return null;
+  if (slot.stateSig !== getNeighborStateSig()) return null;
+  if (!slot.contentEl.firstElementChild) return null;
+  return slot;
+}
+
+function startNeighborSlideTransition(
+  targetPage: number,
+  startDragPx: number,
+  onAfterCommit?: () => void
+): boolean {
+  if (!currentPage) return false;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
+  const diff = targetPage - currentPage.pageNumber;
+  if (Math.abs(diff) !== 1) return false;
+
+  const isNext = diff === 1;
+  const slot = getReadyNeighbor(isNext ? "next" : "prev", targetPage);
+  if (!slot) return false;
+
+  clearPageTurnGhost();
+  const stageW = elMushafStage.clientWidth || window.innerWidth || 360;
+  const otherSlot = isNext ? neighborPrev : neighborNext;
+  if (otherSlot) resetNeighborSlotTransform(otherSlot);
+
+  const neighborStartPx = (isNext ? -stageW : stageW) + startDragPx;
+  slot.el.classList.remove("is-slide-settling", "is-snap-back");
+  slot.el.classList.add("is-active-neighbor", "is-swiping");
+  slot.el.style.transform = `translate3d(${neighborStartPx.toFixed(1)}px, 0, 0)`;
+
+  elMushafPage.classList.remove("is-slide-settling", "is-snap-back");
+  elMushafPage.classList.add("is-swiping");
+  elMushafPage.style.transform = `translate3d(${startDragPx.toFixed(1)}px, 0, 0)`;
+
+  let settled = false;
+  let safetyTimer: number | null = null;
+  let startRaf: number | null = null;
+
+  const finalize = () => {
+    if (settled) return;
+    settled = true;
+    if (startRaf !== null) {
+      cancelAnimationFrame(startRaf);
+      startRaf = null;
+    }
+    if (safetyTimer !== null) {
+      window.clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+    if (activeSlideCleanup === finalize) {
+      activeSlideCleanup = null;
+    }
+    slot.el.removeEventListener("transitionend", onTransitionEnd);
+
+    // Adopt the already-fitted, already-waqf-positioned DOM grid directly (0ms reflow!)
+    const adoptedGrid = slot.contentEl.firstElementChild as HTMLElement | null;
+    const adoptedFontSize = slot.fontSize;
+    slot.ready = false;
+    slot.pageNum = null;
+    slot.stateSig = "";
+
+    elMushafPage.classList.remove("is-swiping", "is-slide-settling", "is-snap-back");
+    elMushafPage.style.transform = "";
+    resetNeighborSlotTransform(slot);
+
+    renderPage(targetPage, false, adoptedGrid, adoptedFontSize);
+    onAfterCommit?.();
+  };
+
+  const onTransitionEnd = (ev: TransitionEvent) => {
+    if (ev.target === slot.el && ev.propertyName === "transform") {
+      finalize();
+    }
+  };
+
+  activeSlideCleanup = finalize;
+  slot.el.addEventListener("transitionend", onTransitionEnd);
+
+  startRaf = requestAnimationFrame(() => {
+    startRaf = null;
+    if (settled) return;
+    elMushafPage.classList.remove("is-swiping");
+    slot.el.classList.remove("is-swiping");
+    elMushafPage.classList.add("is-slide-settling");
+    slot.el.classList.add("is-slide-settling");
+    elMushafPage.style.transform = `translate3d(${isNext ? stageW : -stageW}px, 0, 0)`;
+    slot.el.style.transform = "translate3d(0px, 0, 0)";
+    safetyTimer = window.setTimeout(finalize, 290);
+  });
+
+  return true;
+}
+
+function fitMushafContainer(
+  contentEl: HTMLElement,
+  pageNum: number,
+  updateOverlays: boolean
+): number {
+  const large = settings.layout === "large";
+  contentEl.classList.toggle("large-mode", large);
+  if (large) {
+    if (updateOverlays) pendingPageFit = false;
+    contentEl.classList.remove("scrollable-fallback");
+    contentEl.style.setProperty("--mushaf-font-size", `${settings.fontSize}px`);
+    if (updateOverlays) {
+      document.documentElement.style.setProperty("--mushaf-font-size", `${settings.fontSize}px`);
+    }
+    positionWaqfMarks(contentEl);
+    if (updateOverlays) {
+      updateWordCursorPill(true);
+      updateListenHighlightBands(true);
+    }
+    return settings.fontSize;
+  }
+
+  const grid = contentEl.querySelector<HTMLElement>(".mushaf-lines-grid");
+  if (!grid) {
+    contentEl.classList.add("scrollable-fallback");
+    return settings.fontSize;
+  }
+  contentEl.classList.remove("scrollable-fallback");
+
+  const containerW = contentEl.clientWidth;
+  const containerH = contentEl.clientHeight;
+  if (containerW <= 0 || containerH <= 0) return settings.fontSize;
+
+  if (updateOverlays) {
+    lastFittedStageW = containerW;
+    lastFittedStageH = containerH;
+  }
+
+  const cacheKey = `${pageNum}|${containerW}|${containerH}|${settings.layout}`;
+  const cachedSize = pageNum > 0 ? pageFontSizeCache.get(cacheKey) : undefined;
+
+  // Fast path: already fitted & waqf-positioned at this exact viewport size
+  if (cachedSize !== undefined && grid.dataset.fittedKey === cacheKey) {
+    contentEl.style.setProperty("--mushaf-font-size", `${cachedSize.toFixed(2)}px`);
+    if (updateOverlays) {
+      document.documentElement.style.setProperty("--mushaf-font-size", `${cachedSize.toFixed(2)}px`);
+      pendingPageFit = false;
+      updateWordCursorPill(true);
+      updateListenHighlightBands(true);
+    }
+    return cachedSize;
+  }
 
   const lines = Array.from(grid.querySelectorAll<HTMLElement>(".mushaf-line"));
-  if (lines.length === 0) return;
+  if (lines.length === 0) return settings.fontSize;
 
-  const prevFlex = grid.style.flex;
-  grid.style.flex = "0 0 auto";
+  let finalSize: number;
+  if (cachedSize !== undefined) {
+    finalSize = cachedSize;
+  } else {
+    const prevFlex = grid.style.flex;
+    grid.style.flex = "0 0 auto";
 
-  let lo = 12;
-  let hi = 38;
-  let best = lo;
+    let lo = 12;
+    let hi = 38;
+    let best = lo;
 
-  for (let iter = 0; iter < 12; iter++) {
-    const mid = (lo + hi) / 2;
-    document.documentElement.style.setProperty("--mushaf-font-size", `${mid.toFixed(2)}px`);
+    for (let iter = 0; iter < 12; iter++) {
+      const mid = (lo + hi) / 2;
+      // Scope variable mutation strictly to .mushaf-lines-grid so browser never restyles top-bar/dock/modals 12 times
+      grid.style.setProperty("--mushaf-font-size", `${mid.toFixed(2)}px`);
 
-    // نقيس الكلمات نفسها لا scrollWidth: علامات الوقف المعلّقة قد تبرز بضعة بكسلات خارج السطر
-    // فتُفشل القياس عند كل الأحجام ويهبط الخط إلى الحد الأدنى.
-    let fitsWidth = true;
-    for (const line of lines) {
-      const lr = line.getBoundingClientRect();
-      for (const child of Array.from(line.children)) {
-        const cr = (child as HTMLElement).getBoundingClientRect();
-        if (cr.left < lr.left - 1 || cr.right > lr.right + 1) {
-          fitsWidth = false;
-          break;
+      // نقيس الكلمات نفسها لا scrollWidth: علامات الوقف المعلّقة قد تبرز بضعة بكسلات خارج السطر
+      // فتُفشل القياس عند كل الأحجام ويهبط الخط إلى الحد الأدنى.
+      let fitsWidth = true;
+      for (const line of lines) {
+        const lr = line.getBoundingClientRect();
+        for (const child of Array.from(line.children)) {
+          const cr = (child as HTMLElement).getBoundingClientRect();
+          if (cr.left < lr.left - 1 || cr.right > lr.right + 1) {
+            fitsWidth = false;
+            break;
+          }
         }
+        if (!fitsWidth) break;
       }
-      if (!fitsWidth) break;
-    }
-    const fitsHeight = grid.scrollHeight <= containerH - 6;
+      const fitsHeight = grid.scrollHeight <= containerH - 6;
 
-    if (fitsWidth && fitsHeight) {
-      best = mid;
-      lo = mid;
-    } else {
-      hi = mid;
+      if (fitsWidth && fitsHeight) {
+        best = mid;
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+
+    grid.style.flex = prevFlex;
+    grid.style.removeProperty("--mushaf-font-size");
+    finalSize = Math.max(12, best - 0.4);
+    if (pageNum > 0) {
+      pageFontSizeCache.set(cacheKey, finalSize);
     }
   }
 
-  grid.style.flex = prevFlex;
-  const finalSize = Math.max(12, best - 0.4);
-  document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
+  contentEl.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
+  if (updateOverlays) {
+    document.documentElement.style.setProperty("--mushaf-font-size", `${finalSize.toFixed(2)}px`);
+  }
 
   // Center sparse lines ONLY on the final short-surah pages (596..604); keep pages 1..595 untouched
-  const isShortSurahTail = (currentPage?.pageNumber ?? 0) >= 596;
+  const isShortSurahTail = pageNum >= 596;
   for (const line of lines) {
     if (line.dataset.alwaysCentered === "1") {
       line.classList.add("mushaf-line-centered");
@@ -2515,13 +2904,26 @@ function fitMushafToScreen(): void {
     line.classList.toggle("mushaf-line-centered", childrenW < lineW * 0.70);
   }
 
-  positionWaqfMarks();
-  pendingPageFit = false;
-  updateWordCursorPill(true);
-  updateListenHighlightBands(true);
+  positionWaqfMarks(contentEl);
+  grid.dataset.fittedKey = cacheKey;
+  if (updateOverlays) {
+    pendingPageFit = false;
+    updateWordCursorPill(true);
+    updateListenHighlightBands(true);
+  }
+  return finalSize;
 }
 
-function renderPage(pageNum: number, preserveRevealState = false): void {
+function fitMushafToScreen(): void {
+  fitMushafContainer(elMushafContent, currentPage?.pageNumber ?? 0, true);
+}
+
+function renderPage(
+  pageNum: number,
+  preserveRevealState = false,
+  prebuiltGrid: HTMLElement | null = null,
+  prebuiltFontSize: number | null = null
+): void {
   if (!repo) return;
   const safePage = Math.max(1, Math.min(604, pageNum));
   const data = repo.pages.get(safePage);
@@ -2534,7 +2936,7 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   const swipeStart = pendingSwipeStartPx;
   pendingSwipeStartPx = 0;
   const launchPageTransition =
-    prevPageNum !== null && prevPageNum !== safePage
+    !prebuiltGrid && prevPageNum !== null && prevPageNum !== safePage
       ? prepareMushafPageTransition(prevPageNum, safePage, swipeStart)
       : null;
   settings.lastPage = safePage;
@@ -2557,7 +2959,20 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
   elAppShell.classList.toggle("is-even-page", safePage % 2 === 0);
 
   elMushafContent.innerHTML = "";
-  if (data.lines && data.lines.length > 0) {
+  if (prebuiltGrid) {
+    pendingPageFit = false;
+    elWordCursorPill.classList.remove("is-visible");
+    const fontSize = prebuiltFontSize ?? settings.fontSize;
+    elMushafContent.classList.toggle("large-mode", settings.layout === "large");
+    elMushafContent.classList.remove("scrollable-fallback");
+    elMushafContent.style.setProperty("--mushaf-font-size", `${fontSize.toFixed(2)}px`);
+    document.documentElement.style.setProperty("--mushaf-font-size", `${fontSize.toFixed(2)}px`);
+    elMushafContent.appendChild(prebuiltGrid);
+    elMushafStage.scrollTop = 0;
+    renderWordStates();
+    updateWordCursorPill(true);
+    updateListenHighlightBands(true);
+  } else if (data.lines && data.lines.length > 0) {
     pendingPageFit = settings.layout !== "large";
     elWordCursorPill.classList.remove("is-visible");
     elMushafContent.appendChild(renderLinesDom(data.lines, safePage));
@@ -2589,14 +3004,7 @@ function renderPage(pageNum: number, preserveRevealState = false): void {
     });
   }
 
-  if (safePage < 604 && repo) {
-    const nextData = repo.pages.get(safePage + 1);
-    if (nextData && !nextData.lines) {
-      void loadAuthenticPageLines(safePage + 1, repo.surahNames).then((lines) => {
-        if (lines) nextData.lines = lines;
-      });
-    }
-  }
+  scheduleNeighborWarmup(safePage);
 }
 
 function jumpToWordAndPulse(pageNum: number, wordKey: string, revealAyah = true): void {
@@ -3433,6 +3841,7 @@ async function toggleListening(): Promise<void> {
 }
 
 async function navigateToPage(pageNum: number): Promise<void> {
+  flushActiveNeighborSlide();
   if (testRange && (pageNum < testRange.from || pageNum > testRange.to)) {
     showToast("خارج نطاق الاختبار", true);
     return;
@@ -3445,6 +3854,19 @@ async function navigateToPage(pageNum: number): Promise<void> {
     listenAyahIndex = 0;
   }
   resetAnchorGuard(); // تنقّل يدوي: الموضع الجديد يحدده أول قفل
+
+  const dragStart = pendingSwipeStartPx;
+  if (!autoAdvancingListen && currentPage && Math.abs(pageNum - currentPage.pageNumber) === 1) {
+    pendingSwipeStartPx = 0;
+    const slid = startNeighborSlideTransition(pageNum, dragStart, () => {
+      if (wasListening && wasLockedMode) {
+        void startListeningSession();
+      }
+    });
+    if (slid) return;
+    pendingSwipeStartPx = dragStart;
+  }
+
   renderPage(pageNum, false);
 
   if (wasListening && wasLockedMode) {
@@ -3842,20 +4264,30 @@ async function refreshOfflineStatus(): Promise<void> {
 function setupSwipeNavigation(): void {
   let startX = 0;
   let startY = 0;
+  let startTime = 0;
   let isHorizontalSwipe = false;
   let movedDuringTouch = false;
-  let lastDampedPx = 0;
+  let lastDragPx = 0;
+  let activeDragSlot: NeighborSlot | null = null;
+
+  const hideUnusedNeighbors = (keep: NeighborSlot | null) => {
+    if (neighborPrev && neighborPrev !== keep) resetNeighborSlotTransform(neighborPrev);
+    if (neighborNext && neighborNext !== keep) resetNeighborSlotTransform(neighborNext);
+  };
 
   elMushafStage.addEventListener(
     "touchstart",
     (e) => {
       if (e.touches.length !== 1) return;
+      flushActiveNeighborSlide();
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
+      startTime = performance.now();
       isHorizontalSwipe = false;
       movedDuringTouch = false;
-      lastDampedPx = 0;
-      elMushafPage.classList.remove("is-snap-back");
+      lastDragPx = 0;
+      activeDragSlot = null;
+      elMushafPage.classList.remove("is-snap-back", "is-slide-settling");
     },
     { passive: true }
   );
@@ -3866,23 +4298,51 @@ function setupSwipeNavigation(): void {
       if (!currentPage || e.touches.length !== 1) return;
       const dx = e.touches[0].clientX - startX;
       const dy = e.touches[0].clientY - startY;
-      if (Math.abs(dx) > 12 || Math.abs(dy) > 12) {
+      if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
         movedDuringTouch = true;
       }
-      if (!isHorizontalSwipe && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      if (!isHorizontalSwipe && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.25) {
         isHorizontalSwipe = true;
         clearPageTurnGhost();
         elMushafPage.classList.add("is-swiping");
       }
       if (isHorizontalSwipe) {
-        // Gentle edge resistance at pages 1 and 604
+        const minP = testRange ? testRange.from : 1;
+        const maxP = testRange ? testRange.to : 604;
+        const isNext = dx > 0;
         const blocked =
-          (dx > 0 && currentPage.pageNumber >= 604) ||
-          (dx < 0 && currentPage.pageNumber <= 1);
-        const factor = blocked ? 0.18 : 0.68;
-        const limit = blocked ? 36 : 128;
-        lastDampedPx = Math.max(-limit, Math.min(limit, dx * factor));
-        elMushafPage.style.transform = `translate3d(${lastDampedPx.toFixed(1)}px, 0, 0)`;
+          (isNext && currentPage.pageNumber >= maxP) ||
+          (!isNext && currentPage.pageNumber <= minP);
+        const stageW = elMushafStage.clientWidth || window.innerWidth || 360;
+
+        if (blocked) {
+          hideUnusedNeighbors(null);
+          activeDragSlot = null;
+          lastDragPx = Math.max(-44, Math.min(44, dx * 0.2));
+          elMushafPage.style.transform = `translate3d(${lastDragPx.toFixed(1)}px, 0, 0)`;
+          return;
+        }
+
+        const targetPage = currentPage.pageNumber + (isNext ? 1 : -1);
+        const slot = getReadyNeighbor(isNext ? "next" : "prev", targetPage);
+        if (slot) {
+          // Live 1:1 finger tracking with real pre-rendered neighbor page
+          lastDragPx = Math.max(-stageW, Math.min(stageW, dx));
+          if (activeDragSlot !== slot) {
+            hideUnusedNeighbors(slot);
+            activeDragSlot = slot;
+            slot.el.classList.remove("is-snap-back", "is-slide-settling");
+            slot.el.classList.add("is-active-neighbor", "is-swiping");
+          }
+          const neighborPx = (isNext ? -stageW : stageW) + lastDragPx;
+          elMushafPage.style.transform = `translate3d(${lastDragPx.toFixed(1)}px, 0, 0)`;
+          slot.el.style.transform = `translate3d(${neighborPx.toFixed(1)}px, 0, 0)`;
+        } else {
+          hideUnusedNeighbors(null);
+          activeDragSlot = null;
+          lastDragPx = Math.max(-140, Math.min(140, dx * 0.72));
+          elMushafPage.style.transform = `translate3d(${lastDragPx.toFixed(1)}px, 0, 0)`;
+        }
       }
     },
     { passive: true }
@@ -3890,14 +4350,23 @@ function setupSwipeNavigation(): void {
 
   const springBackSwipe = () => {
     if (isHorizontalSwipe) {
+      const slot = activeDragSlot;
       elMushafPage.classList.remove("is-swiping");
       elMushafPage.classList.add("is-snap-back");
       elMushafPage.style.transform = "";
+      if (slot) {
+        slot.el.classList.remove("is-swiping");
+        slot.el.classList.add("is-snap-back");
+        slot.el.style.transform =
+          slot.dir === "next" ? "translate3d(-100%, 0, 0)" : "translate3d(100%, 0, 0)";
+      }
       isHorizontalSwipe = false;
-      lastDampedPx = 0;
+      lastDragPx = 0;
+      activeDragSlot = null;
       window.setTimeout(() => {
         elMushafPage.classList.remove("is-snap-back");
-      }, 260);
+        if (slot) resetNeighborSlotTransform(slot);
+      }, 240);
     }
   };
 
@@ -3918,15 +4387,28 @@ function setupSwipeNavigation(): void {
       }
       const dx = e.changedTouches[0].clientX - startX;
       const dy = e.changedTouches[0].clientY - startY;
-      const willFlipNext = dx > 52 && Math.abs(dx) > Math.abs(dy) * 1.45 && currentPage.pageNumber < 604;
-      const willFlipPrev = dx < -52 && Math.abs(dx) > Math.abs(dy) * 1.45 && currentPage.pageNumber > 1;
+      const dt = Math.max(16, performance.now() - startTime);
+      const vx = dx / dt;
+      const stageW = elMushafStage.clientWidth || window.innerWidth || 360;
+      const minDist = Math.min(60, stageW * 0.16);
+      const isDominantHoriz = isHorizontalSwipe || Math.abs(dx) > Math.abs(dy) * 1.35;
+      const passedThreshold = Math.abs(dx) > minDist || (Math.abs(dx) > 22 && Math.abs(vx) > 0.35);
+      const willFlipNext = dx > 0 && passedThreshold && isDominantHoriz && currentPage.pageNumber < 604;
+      const willFlipPrev = dx < 0 && passedThreshold && isDominantHoriz && currentPage.pageNumber > 1;
 
       if (willFlipNext || willFlipPrev) {
-        pendingSwipeStartPx = lastDampedPx;
+        const target = currentPage.pageNumber + (willFlipNext ? 1 : -1);
+        if (testRange && (target < testRange.from || target > testRange.to)) {
+          springBackSwipe();
+          showToast("خارج نطاق الاختبار", true);
+          return;
+        }
+        pendingSwipeStartPx = lastDragPx;
         isHorizontalSwipe = false;
-        lastDampedPx = 0;
+        lastDragPx = 0;
+        activeDragSlot = null;
         elMushafPage.classList.remove("is-swiping", "is-snap-back");
-        void navigateToPage(currentPage.pageNumber + (willFlipNext ? 1 : -1));
+        void navigateToPage(target);
       } else {
         springBackSwipe();
       }
@@ -4887,18 +5369,33 @@ function bindEvents(): void {
 
   setupSheetDragDismiss();
   setupSwipeNavigation();
-  window.addEventListener("resize", () => requestAnimationFrame(() => fitMushafToScreen()));
+  const handleViewportChange = () => {
+    const w = elMushafContent.clientWidth;
+    const h = elMushafContent.clientHeight;
+    if (w > 0 && h > 0 && (w !== lastFittedStageW || h !== lastFittedStageH)) {
+      clearFontSizeCache();
+      fitMushafToScreen();
+      invalidateNeighborPages();
+    } else {
+      fitMushafToScreen();
+    }
+  };
+  window.addEventListener("resize", () => requestAnimationFrame(handleViewportChange));
   if (typeof ResizeObserver !== "undefined") {
     const ro = new ResizeObserver(() => {
       if (suppressResizeFit) return;
       requestAnimationFrame(() => {
-        if (!suppressResizeFit) fitMushafToScreen();
+        if (!suppressResizeFit) handleViewportChange();
       });
     });
     ro.observe(elMushafStage);
   }
   if (document.fonts?.ready) {
-    void document.fonts.ready.then(() => fitMushafToScreen());
+    void document.fonts.ready.then(() => {
+      clearFontSizeCache();
+      fitMushafToScreen();
+      invalidateNeighborPages();
+    });
   }
 }
 
