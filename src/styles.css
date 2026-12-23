@@ -5875,7 +5875,6 @@ html.theme-transitioning *::after {
   border: 0;
   box-shadow: none;
   border-radius: 50%;
-  scale: 1.18 1.08;
 }
 
 /* ===== v31: نوافذ أكثر تراصاً بأسلوب القوائم المجمّعة ===== */
