@@ -5869,12 +5869,19 @@ html.theme-transitioning *::after {
   .top-bar button, .bottom-dock button, .mode-switch-menu, .page-scrubber { transition-duration: 0.01ms; }
 }
 
-/* ===== v31: مؤشر الكلمة هالة ضوء بلا إطار ===== */
-#mushaf-stage .word-cursor-pill {
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent) 30%, color-mix(in srgb, var(--accent) 18%, transparent) 65%, transparent);
-  border: 0;
-  box-shadow: none;
-  border-radius: 50%;
+/* ===== v32: الكلمة الحالية تتلوّن بنفسها، دون أي شكل خلفها ===== */
+#mushaf-stage .word-cursor-pill { display: none; }
+#mushaf-stage .word-token.active-word:not(.mistake-word) {
+  background: transparent;
+  transition: color 0.18s ease;
+}
+#mushaf-stage .word-token.active-word:not(.hidden-word):not(.mistake-word) {
+  color: var(--accent);
+  -webkit-text-stroke: 0.35px currentColor;
+}
+/* إن كانت مخفية: تُميَّز كتلتها فقط */
+#mushaf-stage .word-token.active-word.hidden-word::after {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
 /* ===== v31: نوافذ أكثر تراصاً بأسلوب القوائم المجمّعة ===== */
