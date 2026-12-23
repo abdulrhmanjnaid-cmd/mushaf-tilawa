@@ -3,9 +3,20 @@ const PRECACHE = [];
 const VERSION = "dev";
 const CACHE = `mushaf-tilawa-${VERSION}`;
 
+async function precache() {
+  const cache = await caches.open(CACHE);
+  const rest = [];
+  for (const path of ["./", ...PRECACHE]) {
+    // ملفات ort/ مسارها يحمل رقم الإصدار: ننسخها من الكاش السابق بدل إعادة تنزيلها
+    const old = path.startsWith("./ort/") ? await caches.match(path) : undefined;
+    if (old) await cache.put(path, old);
+    else rest.push(path);
+  }
+  await cache.addAll(rest);
+}
+
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(["./", ...PRECACHE])));
-  self.skipWaiting();
+  event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -30,19 +41,15 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
-        try {
-          const fresh = await fetch(req);
-          if (fresh && fresh.ok) {
-            cache.put("./", fresh.clone()).catch(() => {});
-          }
+        const cached = (await cache.match(req, { ignoreSearch: true })) || (await cache.match("./"));
+        const network = fetch(req).then((fresh) => {
+          if (fresh.ok) cache.put("./", fresh.clone()).catch(() => {});
           return fresh;
-        } catch {
-          return (
-            (await cache.match(req, { ignoreSearch: true })) ||
-            (await cache.match("./")) ||
-            Response.error()
-          );
-        }
+        });
+        if (!cached) return network;
+        // شبكة ضعيفة: بعد 3 ثوانٍ نعرض النسخة المخزّنة
+        const timeout = new Promise((resolve) => setTimeout(() => resolve(cached), 3000));
+        return Promise.race([network.catch(() => cached), timeout]);
       })
     );
     return;
