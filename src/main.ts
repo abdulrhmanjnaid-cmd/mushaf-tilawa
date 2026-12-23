@@ -3,6 +3,7 @@ import "@fontsource/amiri-quran/arabic-400.css";
 import "@fontsource/cairo/arabic-400.css";
 import "@fontsource/cairo/arabic-600.css";
 import "@fontsource/cairo/arabic-700.css";
+import "@fontsource/aref-ruqaa/arabic-700.css";
 import "./styles.css";
 import {
   isQuranCached,
@@ -1929,7 +1930,7 @@ function renderLinesDom(lines: MushafLine[], pageNumber: number): DocumentFragme
     if (line.surahHeaderBefore) {
       const header = document.createElement("div");
       header.className = "surah-banner";
-      header.textContent = line.surahHeaderBefore.name;
+      header.textContent = cleanSurahNameUi(line.surahHeaderBefore.name);
       wrapper.appendChild(header);
 
       if (line.surahHeaderBefore.showBasmala) {
@@ -3629,6 +3630,12 @@ function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void
   document.querySelectorAll<HTMLButtonElement>(".tab-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === tab);
   });
+  // زر «مراجعتي» وزر العنوان يفتحان شاشتين مختلفتين من النافذة نفسها
+  const asReview = tab === "weakspots" || tab === "reviewed";
+  showSessions = false;
+  elModalIndex.classList.toggle("as-review", asReview);
+  const heading = elModalIndex.querySelector("h2, h3");
+  if (heading) heading.textContent = asReview ? "مراجعتي" : "فهرس المصحف";
   updateTabIndicator(tab);
   updateWeakBadges();
   renderIndexList();
@@ -4387,13 +4394,10 @@ function bindEvents(): void {
   });
 
   // ===== الفهرس والبحث الفوري دون إنترنت =====
-  const openIndex = () => {
-    updateWeakBadges();
-    openModal(elModalIndex);
-    renderIndexList();
-  };
-  $<HTMLButtonElement>("btn-index").addEventListener("click", openIndex);
-  $<HTMLButtonElement>("btn-page-meta").addEventListener("click", openIndex);
+  $<HTMLButtonElement>("btn-index").addEventListener("click", () => openIndexOnTab("weakspots"));
+  $<HTMLButtonElement>("btn-page-meta").addEventListener("click", () =>
+    openIndexOnTab(currentIndexTab === "juzs" ? "juzs" : "surahs")
+  );
   $<HTMLButtonElement>("close-index").addEventListener("click", () => {
     closeModal(elModalIndex);
   });
