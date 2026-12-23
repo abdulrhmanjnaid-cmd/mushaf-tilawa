@@ -3039,6 +3039,7 @@ function jumpToWordAndPulse(pageNum: number, wordKey: string, revealAyah = true)
 // أول قفل يحدد الموضع (مرساة). بعدها تُتجاهل القفزات البعيدة ويتجمد المؤشر عند الكلمة المتوقعة،
 // ولا ينتقل التطبيق إلى موضع آخر إلا إذا ثبتّ فيه RELOCATE_WORDS كلمات متتالية.
 const RELOCATE_WORDS = 6;
+const RELOCATE_MIN_HITS = 4; // أقل عدد التقاطات متقدمة قبل الانتقال، حتى لا تكفي قفزتان
 const ANCHOR_BACK_WINDOW = 6; // تكرار كلمات سابقة مسموح
 const ANCHOR_FORWARD_WINDOW = 5; // تقدّم مسموح (يغطي تأخر النموذج على الهاتف دون السماح بتجاوز آية)
 const RELOCATE_TIMEOUT_MS = 7000;
@@ -3046,7 +3047,7 @@ const RELOCATE_TIMEOUT_MS = 7000;
 let wordOrdinal: Map<string, number> | null = null;
 let ordinalKeys: string[] = [];
 let anchorOrd = -1;
-let relocCand: { startOrd: number; lastOrd: number; at: number } | null = null;
+let relocCand: { startOrd: number; lastOrd: number; hits: number; at: number } | null = null;
 let anchorAlertCooldownUntil = 0;
 // عند تجاوز مقطع نجمّد المؤشر عند أول كلمة متجاوَزة؛ لا نقبل إلا قراءتها أو الثبات في موضع آخر
 let anchorFrozenKey: string | null = null;
@@ -3125,15 +3126,16 @@ function anchorGuardAllows(surah: number, ayah: number, wordIndex: number): bool
     ord - cand.lastOrd >= -1 &&
     ord - cand.lastOrd <= 6
   ) {
+    if (ord > cand.lastOrd) cand.hits += 1;
     cand.lastOrd = Math.max(cand.lastOrd, ord);
     cand.at = now;
   } else {
-    cand = { startOrd: ord, lastOrd: ord, at: now };
+    cand = { startOrd: ord, lastOrd: ord, hits: 1, at: now };
   }
   relocCand = cand;
   const covered = cand.lastOrd - cand.startOrd + 1;
 
-  if (covered >= RELOCATE_WORDS) {
+  if (covered >= RELOCATE_WORDS && cand.hits >= RELOCATE_MIN_HITS) {
     anchorOrd = ord;
     relocCand = null;
     anchorFrozenKey = null;
@@ -3148,7 +3150,7 @@ function anchorGuardAllows(surah: number, ayah: number, wordIndex: number): bool
     renderWordStates();
   }
   setStatus(
-    `قراءتك في موضع آخر (${toArabicDigits(covered)}/${toArabicDigits(RELOCATE_WORDS)}) — أعد من الكلمة المحددة أو أكمل هنا للانتقال`,
+    `قراءتك في موضع آخر (${toArabicDigits(Math.min(covered, RELOCATE_WORDS))}/${toArabicDigits(RELOCATE_WORDS)}) — أعد من الكلمة المحددة أو أكمل هنا للانتقال`,
     "warn"
   );
   if (covered === 1 && now >= anchorAlertCooldownUntil) {
@@ -3669,6 +3671,8 @@ async function startListeningSession(): Promise<void> {
   if (!currentPage) return;
   stopAyahAudio();
   if (settings.mistakeSoundEnabled) ensureAlertAudioCtx();
+  // نطلب من المتصفح عدم حذف المحرك المخزّن عند ضيق المساحة
+  void navigator.storage?.persist?.().catch(() => false);
 
   elBtnMic.classList.add("recording");
   elBtnFocusMic.classList.add("recording");
@@ -4223,12 +4227,19 @@ async function refreshOfflineStatus(): Promise<void> {
       if (keys.length > 0) modelSaved = true;
       for (const req of keys) {
         const u = req.url;
-        if (u.includes("spliced-clean-lite")) hasLiteCached = true;
-        else if (u.includes("spliced-clean")) hasFullCached = true;
+        if (u.includes("-lite-")) hasLiteCached = true;
+        else if (u.includes("-full-")) hasFullCached = true;
       }
     } catch {
       // ignore cache inspection failures
     }
+  }
+
+  let persisted = false;
+  try {
+    persisted = (await navigator.storage?.persisted?.()) ?? false;
+  } catch {
+    persisted = false;
   }
 
   let layoutSaved = false;
@@ -4252,6 +4263,7 @@ async function refreshOfflineStatus(): Promise<void> {
     `توزيع الأسطر وخطوط المصحف: ${layoutSaved ? "✓ محفوظ للعمل دون إنترنت" : "✗ غير محفوظ بعد (افتح التطبيق مرة بإنترنت)"}`,
     `نص المصحف (604 صفحة): ${quranSaved ? "✓ محفوظ للعمل دون إنترنت" : "✗ غير محفوظ بعد"}`,
     `محرك التلاوة الصوتي: ${modelStatusText}`,
+    `حماية التخزين من الحذف التلقائي: ${persisted ? "✓ مفعّلة" : "✗ غير مفعّلة"}`,
   ];
   if (tilawa.modelInfoSummary) {
     lines.push(`المحرّك النشط الآن: ${tilawa.modelInfoSummary}`);

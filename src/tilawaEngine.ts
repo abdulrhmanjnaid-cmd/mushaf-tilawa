@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import {
   MicrophoneError,
   ModelBudgetError,
@@ -161,6 +162,8 @@ export class TilawaController {
     const promise = createTilawa({
       tier,
       providers: ["wasm"],
+      // ملفات التشغيل من داخل التطبيق (مخزّنة دون إنترنت) بدل tilawa.dev
+      wasmPaths: import.meta.env.PROD ? new URL("./ort/1.30.0/", document.baseURI).href : undefined,
       onProgress,
       signal: controller.signal,
     })
