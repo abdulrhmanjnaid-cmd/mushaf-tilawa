@@ -1,3 +1,4 @@
+import { initReviewScreen, saveSession } from "./reviewScreen";
 import "@fontsource/amiri-quran/arabic-400.css";
 import "@fontsource/cairo/arabic-400.css";
 import "@fontsource/cairo/arabic-600.css";
@@ -3059,6 +3060,7 @@ function showSessionSummary(session: ActiveSession, title: string, completedTest
   elSummaryTitle.textContent = title;
   elSummaryDuration.textContent = formatDurationAr(elapsedMs);
   elSummaryAccuracy.textContent = `${toArabicDigits(accuracy)}٪`;
+  if (wordsCount > 0) saveSession({ at: Date.now(), ms: elapsedMs, pages: pagesArr.length, accuracy });
 
   if (pagesArr.length > 0) {
     elSummaryScope.textContent = toArabicDigits(pagesArr.length);
@@ -5214,3 +5216,17 @@ async function init(): Promise<void> {
 }
 
 void init();
+
+initReviewScreen({
+  root: elModalIndex.parentElement as HTMLElement,
+  indexSheet: elModalIndex.querySelector<HTMLElement>(".modal-sheet")!,
+  progress,
+  due: () => sortWeakSpotsByDue(Object.values(progress.weakSpots).filter((w) => isWeakSpotDue(w))),
+  ar: toArabicDigits,
+  open: openModal,
+  close: closeModal,
+  closeIndex: () => closeModal(elModalIndex),
+  openIndex: () => openIndexOnTab("surahs"),
+  drill: startWeakSpotDrill,
+  goToPage: (page) => void navigateToPage(page),
+});
