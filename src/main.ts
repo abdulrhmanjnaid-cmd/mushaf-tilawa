@@ -1,4 +1,4 @@
-import { initReviewScreen, saveSession } from "./reviewScreen";
+import { renderSessions, saveSession } from "./reviewScreen";
 import "@fontsource/amiri-quran/arabic-400.css";
 import "@fontsource/cairo/arabic-400.css";
 import "@fontsource/cairo/arabic-600.css";
@@ -3628,10 +3628,9 @@ function updateTabIndicator(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): 
   const order: Array<"surahs" | "juzs" | "reviewed" | "weakspots"> = [
     "surahs",
     "juzs",
-    "reviewed",
     "weakspots",
   ];
-  const idx = Math.max(0, order.indexOf(tab));
+  const idx = Math.max(0, order.indexOf(tab === "reviewed" ? "weakspots" : tab));
   elTabsIndicator.style.transform = `translateX(-${idx * 100}%)`;
 }
 
@@ -3782,7 +3781,43 @@ function renderSearchResults(rawQuery: string): void {
   }
 }
 
+let showSessions = false;
+
+// تبويب «مراجعتي» يجمع المستحق والصفحات والجلسات في مكان واحد
 function renderIndexList(): void {
+  const inReview = currentIndexTab === "weakspots" || currentIndexTab === "reviewed";
+  if (!inReview) showSessions = false;
+  if (!repo || !inReview || elInputQuranSearch.value.trim().length >= 2) {
+    renderIndexBody();
+    return;
+  }
+  document.querySelector('.tab-btn[data-tab="weakspots"]')?.classList.add("active");
+  if (showSessions) renderSessions(elIndexList, toArabicDigits);
+  else renderIndexBody();
+
+  const bar = document.createElement("div");
+  bar.className = "review-switch";
+  const views = [
+    ["المستحق", "weakspots", false],
+    ["الصفحات", "reviewed", false],
+    ["الجلسات", "weakspots", true],
+  ] as const;
+  for (const [label, tab, sessions] of views) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = label;
+    btn.className = currentIndexTab === tab && showSessions === sessions ? "filter-pill active" : "filter-pill";
+    btn.addEventListener("click", () => {
+      currentIndexTab = tab;
+      showSessions = sessions;
+      renderIndexList();
+    });
+    bar.append(btn);
+  }
+  elIndexList.prepend(bar);
+}
+
+function renderIndexBody(): void {
   if (!repo) return;
   if (elInputQuranSearch.value.trim().length >= 2) {
     renderSearchResults(elInputQuranSearch.value);
@@ -5216,17 +5251,3 @@ async function init(): Promise<void> {
 }
 
 void init();
-
-initReviewScreen({
-  root: elModalIndex.parentElement as HTMLElement,
-  indexSheet: elModalIndex.querySelector<HTMLElement>(".modal-sheet")!,
-  progress,
-  due: () => sortWeakSpotsByDue(Object.values(progress.weakSpots).filter((w) => isWeakSpotDue(w))),
-  ar: toArabicDigits,
-  open: openModal,
-  close: closeModal,
-  closeIndex: () => closeModal(elModalIndex),
-  openIndex: () => openIndexOnTab("surahs"),
-  drill: startWeakSpotDrill,
-  goToPage: (page) => void navigateToPage(page),
-});
