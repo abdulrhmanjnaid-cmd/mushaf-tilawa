@@ -1,6 +1,6 @@
 // يجلب نص المصحف وتوزيع الأسطر (604 صفحة) مرة واحدة أثناء البناء ويضعها داخل التطبيق،
 // فلا يحتاج التطبيق لأي إنترنت لعرض صفحات المصحف.
-import { mkdir, writeFile, access } from "node:fs/promises";
+import { mkdir, writeFile, access, copyFile, readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -57,6 +57,19 @@ function toLines(data, names) {
     }
   }
   return [...map.values()].sort((x, y) => x.lineNumber - y.lineNumber);
+}
+
+// ملفات تشغيل المحرك (ONNX Runtime) تُنسخ داخل التطبيق حتى تُخزَّن للعمل دون إنترنت
+const ROOT = join(OUT, "..", "..");
+const ORT_PKG = join(ROOT, "node_modules", "onnxruntime-web");
+const ORT_VERSION = "1.30.0"; // يطابق المسار في src/tilawaEngine.ts
+const installed = JSON.parse(await readFile(join(ORT_PKG, "package.json"), "utf8")).version;
+if (installed !== ORT_VERSION) throw new Error(`إصدار onnxruntime-web هو ${installed} والمتوقع ${ORT_VERSION}`);
+const ortOut = join(ROOT, "public", "ort", ORT_VERSION);
+await mkdir(ortOut, { recursive: true });
+for (const ext of ["mjs", "wasm"]) {
+  const name = `ort-wasm-simd-threaded.jsep.${ext}`;
+  await copyFile(join(ORT_PKG, "dist", name), join(ortOut, name));
 }
 
 const quranFile = join(OUT, "quran.json");
