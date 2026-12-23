@@ -11,7 +11,7 @@
     "prebuild": "node scripts/build-data.mjs"
   },
   "dependencies": {
-    "@tilawa/core": "next",
+    "@tilawa/core": "2.0.1",
     "onnxruntime-web": "1.30.0",
     "@fontsource/amiri-quran": "^5.0.0",
     "@fontsource/cairo": "^5.0.0"

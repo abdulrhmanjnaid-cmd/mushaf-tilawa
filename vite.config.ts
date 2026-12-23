@@ -22,7 +22,7 @@ function precachePlugin(): Plugin {
     closeBundle() {
       const files = walk(outDir)
         .map((f) => relative(outDir, f).split("\\").join("/"))
-        .filter((f) => f !== "sw.js" && !f.endsWith(".map"))
+        .filter((f) => f !== "sw.js" && !f.endsWith(".map") && !f.startsWith("assets/ort-"))
         .sort();
       const hash = createHash("sha1");
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)));
