@@ -1,0 +1,1049 @@
+:root {
+  --mushaf-font-size: 20px;
+  --font-ui: "Cairo", system-ui, -apple-system, sans-serif;
+  --font-quran: "Amiri Quran", "Traditional Arabic", "Scheherazade New", serif;
+
+  /* Default: Nordic Parchment Paper + Cool Ice Blue Accent */
+  --bg-app: #f4f1ea;
+  --bg-surface: #faf8f2;
+  --bg-bar: #faf8f2;
+  --fg-bar: #1d2630;
+  --bg-pill: rgba(29, 38, 48, 0.055);
+  --fg-text: #1c242d;
+  --fg-muted: #62707e;
+  --accent: #3882a8;
+  --accent-deep: #256385;
+  --accent-glow: rgba(56, 130, 168, 0.36);
+  --accent-soft: #e3f1f8;
+  --gold: #a08247;
+  --primary: var(--accent);
+  --due: var(--gold);
+  --spine-line: rgba(160, 130, 71, 0.26);
+  --border: #e1ddd3;
+  --active-bg: rgba(56, 130, 168, 0.14);
+  --mistake-bg: #fde6e3;
+  --mistake-border: #cf3d2e;
+  --btn-surface: #ffffff;
+  --shadow-soft: 0 4px 14px rgba(24, 34, 46, 0.1);
+  --shadow-mic: 0 6px 20px rgba(56, 130, 168, 0.4);
+  --status-ok-bg: #e3f1f8;
+  --status-ok-fg: #1b5372;
+  --status-ok-border: rgba(56, 130, 168, 0.38);
+  --status-warn-bg: #fdf0d5;
+  --status-warn-fg: #7c4a03;
+  --status-warn-border: rgba(180, 114, 14, 0.42);
+  --status-err-bg: #fde6e3;
+  --status-err-fg: #a3251a;
+  --status-err-border: rgba(207, 61, 46, 0.45);
+  --status-neutral-bg: #edeae2;
+  --status-neutral-fg: #44505c;
+  --status-neutral-border: #dad6cc;
+  --shadow-shell: 0 0 38px rgba(24, 34, 46, 0.1);
+}
+
+[data-theme="light"] {
+  /* Nordic Frost Light — Cool Alabaster Slate + Glacial Ice Blue */
+  --bg-app: #f1f5f9;
+  --bg-surface: #f8fbfd;
+  --bg-bar: #f8fbfd;
+  --fg-bar: #16212e;
+  --bg-pill: #e9f0f6;
+  --fg-text: #16202b;
+  --fg-muted: #5a6c7f;
+  --accent: #2e86b5;
+  --accent-deep: #1e658c;
+  --accent-glow: rgba(46, 134, 181, 0.36);
+  --accent-soft: #e2f2fa;
+  --gold: #9a7e46;
+  --spine-line: rgba(30, 52, 74, 0.15);
+  --border: #dce5ee;
+  --active-bg: rgba(46, 134, 181, 0.14);
+  --mistake-bg: #fde6e3;
+  --mistake-border: #cf3d2e;
+  --btn-surface: #ffffff;
+  --shadow-soft: 0 4px 14px rgba(15, 29, 46, 0.09);
+  --shadow-mic: 0 6px 20px rgba(46, 134, 181, 0.4);
+  --status-ok-bg: #e2f2fa;
+  --status-ok-fg: #185375;
+  --status-ok-border: rgba(46, 134, 181, 0.38);
+  --status-warn-bg: #fef3dc;
+  --status-warn-fg: #7a4904;
+  --status-warn-border: rgba(191, 122, 16, 0.42);
+  --status-err-bg: #fde6e3;
+  --status-err-fg: #a3251a;
+  --status-err-border: rgba(207, 61, 46, 0.45);
+  --status-neutral-bg: #eaf0f6;
+  --status-neutral-fg: #3a4a5c;
+  --status-neutral-border: #d5e0ea;
+  --shadow-shell: 0 0 38px rgba(15, 29, 46, 0.08);
+}
+
+[data-theme="dark"] {
+  /* Deep Nordic Slate + Luminous Glacial Ice Blue */
+  --bg-app: #0d141c;
+  --bg-surface: #121b25;
+  --bg-bar: #121b25;
+  --fg-bar: #eaf1f8;
+  --bg-pill: rgba(206, 228, 246, 0.08);
+  --fg-text: #eaf0f6;
+  --fg-muted: #8ea1b5;
+  --accent: #66bce6;
+  --accent-deep: #3d92bd;
+  --accent-glow: rgba(102, 188, 230, 0.36);
+  --accent-soft: #162c3b;
+  --gold: #cdb174;
+  --spine-line: rgba(196, 222, 244, 0.13);
+  --border: #223140;
+  --active-bg: rgba(102, 188, 230, 0.2);
+  --mistake-bg: #4b201d;
+  --mistake-border: #ef675a;
+  --btn-surface: #1a2634;
+  --shadow-soft: 0 4px 16px rgba(0, 0, 0, 0.44);
+  --shadow-mic: 0 6px 22px rgba(102, 188, 230, 0.36);
+  --status-ok-bg: #142a38;
+  --status-ok-fg: #8fd4f5;
+  --status-ok-border: rgba(102, 188, 230, 0.42);
+  --status-warn-bg: #352710;
+  --status-warn-fg: #fbbf24;
+  --status-warn-border: rgba(245, 178, 42, 0.44);
+  --status-err-bg: #3f1b19;
+  --status-err-fg: #fca5a5;
+  --status-err-border: rgba(239, 103, 90, 0.48);
+  --status-neutral-bg: #1a2532;
+  --status-neutral-fg: #c6d4e2;
+  --status-neutral-border: #2a3a4b;
+  --shadow-shell: 0 0 46px rgba(0, 0, 0, 0.56);
+}
+
+[data-theme="dark"][data-dark-comfort="true"] {
+  /* Polar Dusk — Low-Contrast Nordic Slate */
+  --bg-app: #131920;
+  --bg-surface: #171f27;
+  --bg-bar: #171f27;
+  --fg-bar: #aab6c2;
+  --bg-pill: rgba(206, 228, 246, 0.055);
+  --fg-text: #a6b2bd;
+  --fg-muted: #768594;
+  --accent: #569ec2;
+  --accent-deep: #3b7c9e;
+  --accent-glow: rgba(86, 158, 194, 0.24);
+  --accent-soft: #1a2b36;
+  --gold: #a59168;
+  --spine-line: rgba(196, 222, 244, 0.08);
+  --border: #24303c;
+  --active-bg: rgba(86, 158, 194, 0.14);
+  --mistake-bg: #3b1e1c;
+  --mistake-border: #c45c52;
+  --btn-surface: #1e2731;
+  --shadow-soft: 0 4px 14px rgba(0, 0, 0, 0.34);
+  --shadow-mic: 0 5px 16px rgba(86, 158, 194, 0.26);
+  --status-ok-bg: #172733;
+  --status-ok-fg: #83bddb;
+  --status-ok-border: rgba(86, 158, 194, 0.38);
+  --status-warn-bg: #2e2414;
+  --status-warn-fg: #d9b166;
+  --status-warn-border: rgba(204, 158, 72, 0.38);
+  --status-err-bg: #341c1a;
+  --status-err-fg: #df8b83;
+  --status-err-border: rgba(196, 92, 82, 0.42);
+  --status-neutral-bg: #1d2630;
+  --status-neutral-fg: #aab7c4;
+  --status-neutral-border: #2a3642;
+  --shadow-shell: 0 0 42px rgba(0, 0, 0, 0.46);
+}
+
+.dark-only-setting {
+  display: none !important;
+}
+
+[data-theme="dark"] .dark-only-setting {
+  display: flex !important;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  width: 100%;
+  background: var(--bg-app);
+  color: var(--fg-text);
+  font-family: var(--font-ui);
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.app-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  background: var(--bg-surface);
+  overflow: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* ===== Tarteel-Style Airy Top Bar ===== */
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) 10px 6px;
+  background: var(--bg-bar);
+  color: var(--fg-bar);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  z-index: 15;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--fg-bar);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.icon-btn:active {
+  background: var(--bg-pill);
+  transform: scale(0.94);
+}
+
+.icon-btn.test-active {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+/* Center Meta Pill (Tarteel Signature) */
+.meta-pill {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 5px 10px 5px 6px;
+  min-height: 44px;
+}
+
+.page-meta-btn {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--fg-bar);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  padding: 0;
+  text-align: right;
+}
+
+.meta-surah {
+  font-family: var(--font-ui);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: var(--fg-text);
+  padding-bottom: 1px;
+}
+
+.meta-sub {
+  font-size: 11px;
+  color: var(--fg-muted);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.pill-bookmark-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.pill-bookmark-btn.reviewed-active {
+  color: var(--accent-deep);
+  background: var(--accent-soft);
+}
+
+.pill-bookmark-btn.reviewed-active svg {
+  fill: currentColor;
+}
+
+
+
+.progress-line {
+  height: 2.5px;
+  width: 100%;
+  background: transparent;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+#progress-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  transition: width 0.28s ease;
+}
+
+/* Download Banner */
+.download-banner {
+  background: var(--accent-soft);
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  flex-shrink: 0;
+}
+
+.download-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.download-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.download-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  background: #1b2421;
+  color: #ffffff;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  box-shadow: var(--shadow-soft);
+  max-width: 88vw;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast.toast-error {
+  background: #b92d22;
+}
+
+/* ===== Full-Page Fit-to-Screen Mushaf Stage (ZERO CLIPPING) ===== */
+.mushaf-stage {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 86px);
+  background: var(--bg-surface);
+}
+
+.mushaf-page {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  /* Subtle Tarteel book-spine border on left edge */
+  border-left: 3px double var(--spine-line);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+.mushaf-page-frame {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 4px 9px 2px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.mushaf-content {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: visible;
+}
+
+.mushaf-content.scrollable-fallback {
+  overflow-y: auto;
+  overflow-x: hidden;
+  justify-content: flex-start;
+  -webkit-overflow-scrolling: touch;
+}
+
+.loading-placeholder {
+  text-align: center;
+  padding: 40px 16px;
+  color: var(--fg-muted);
+  font-size: 15px;
+}
+
+/* Authentic 15-Line Printed Mushaf Grid — Strictly Contained */
+.mushaf-lines-grid {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px 0 8px;
+}
+
+.mushaf-opening-page {
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 6px;
+}
+
+.mushaf-line {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: space-between;
+  font-family: var(--font-quran);
+  font-size: var(--mushaf-font-size);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "mark" 1, "mkmk" 1;
+  text-rendering: optimizeLegibility;
+  line-height: 1.72;
+  width: 100%;
+  min-width: 0;
+  gap: 0.05em;
+}
+
+.mushaf-line-centered {
+  justify-content: center;
+  gap: 0.35em;
+}
+
+.hafs-font .mushaf-line,
+.hafs-font .ayah-flow,
+.hafs-font .word-token,
+.hafs-font .basmala-line,
+.hafs-font .surah-banner {
+  font-family: "MushafHafs", var(--font-quran);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1, "mark" 1, "mkmk" 1;
+  text-rendering: optimizeLegibility;
+}
+
+.surah-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  font-family: var(--font-quran);
+  font-size: clamp(14px, calc(var(--mushaf-font-size) * 0.92), 21px);
+  font-weight: 700;
+  line-height: 1.45;
+  padding: 3px 16px;
+  margin: 3px 4px;
+  border-top: 1.5px solid color-mix(in srgb, var(--gold) 75%, transparent);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--gold) 75%, transparent);
+  box-shadow:
+    inset 0 2px 0 var(--bg-surface),
+    inset 0 3px 0 color-mix(in srgb, var(--gold) 35%, transparent),
+    inset 0 -2px 0 var(--bg-surface),
+    inset 0 -3px 0 color-mix(in srgb, var(--gold) 35%, transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--gold) 10%, transparent) 16%,
+    color-mix(in srgb, var(--gold) 16%, transparent) 50%,
+    color-mix(in srgb, var(--gold) 10%, transparent) 84%,
+    transparent
+  );
+  color: var(--fg-text);
+  flex-shrink: 0;
+}
+
+.surah-banner::before,
+.surah-banner::after {
+  content: "❖";
+  font-family: var(--font-ui);
+  font-size: 0.62em;
+  color: var(--gold);
+  opacity: 0.85;
+}
+
+.basmala-line {
+  text-align: center;
+  font-family: var(--font-quran);
+  font-size: clamp(13px, calc(var(--mushaf-font-size) * 0.88), 19px);
+  line-height: 1.4;
+  margin: 1px 0 2px;
+  color: var(--fg-text);
+  flex-shrink: 0;
+}
+
+/* Large / Enlarged Reading Mode (Vertical Scroll) */
+.mushaf-content.large-mode {
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 4px 16px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.large-mode .mushaf-lines-grid {
+  display: block;
+  padding: 0;
+  text-align: justify;
+  text-align-last: right;
+}
+
+.large-mode .mushaf-line {
+  display: inline;
+  line-height: 2.15;
+}
+
+.large-mode .word-token {
+  margin-inline: 0.12em;
+  line-height: 2.1;
+}
+
+.large-mode .ayah-number {
+  margin-inline: 0.2em;
+}
+
+.large-mode .surah-banner {
+  display: flex;
+  margin: 12px 0;
+}
+
+.large-mode .basmala-line {
+  display: block;
+  margin: 10px 0 14px;
+}
+
+.ayah-flow {
+  font-family: var(--font-quran);
+  font-size: var(--mushaf-font-size);
+  line-height: 2.05;
+  text-align: justify;
+  text-align-last: center;
+  margin-bottom: 8px;
+}
+
+/* Word Tokens & Tarteel-Style Ink Blur Hide */
+.word-token {
+  display: inline-block;
+  padding: 0 1px;
+  line-height: 1.48;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+  transition: color 0.25s ease, text-shadow 0.25s ease, background-color 0.2s ease;
+}
+
+.word-token.hidden-word {
+  color: transparent;
+  background: transparent;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--fg-text) 55%, transparent);
+  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--fg-text) 16%, transparent);
+  border-radius: 0;
+}
+
+.word-token.revealed {
+  color: var(--fg-text);
+  text-shadow: none;
+  box-shadow: none;
+}
+
+.word-token.active-word {
+  border-radius: 6px;
+  background: var(--active-bg);
+  box-shadow: none;
+}
+
+.word-token.active-word.hidden-word {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.word-token.mistake-word {
+  background: color-mix(in srgb, var(--mistake-border) 13%, transparent);
+  color: var(--mistake-border);
+  border-radius: 6px;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--mistake-border) 55%, transparent);
+  text-shadow: none;
+  text-decoration: none;
+}
+
+/* Refined Ornamental Ayah Medallion */
+.ayah-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 1.72em;
+  height: 1.72em;
+  padding: 0 0.25em;
+  margin-inline: 0.16em;
+  font-family: var(--font-ui);
+  font-size: 0.54em;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 999px;
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 7%, transparent);
+  box-shadow:
+    inset 0 0 0 1.2px var(--gold),
+    0 0 0 2px var(--bg-surface),
+    0 0 0 2.8px color-mix(in srgb, var(--gold) 45%, transparent);
+  user-select: none;
+}
+
+/* Subtle Page Footer (Page Number + Optional Nav) */
+.mushaf-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 2px 0;
+  flex-shrink: 0;
+}
+
+.page-nav-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.page-nav-btn:active {
+  background: var(--bg-pill);
+  opacity: 1;
+}
+
+.page-nav-btn:disabled {
+  opacity: 0.2;
+  cursor: default;
+}
+
+.footer-page-num {
+  font-family: var(--font-quran);
+  font-size: 13.5px;
+  line-height: 1;
+  color: var(--fg-muted);
+  font-weight: 700;
+}
+
+/* ===== Tarteel-Style Floating Bottom Dock ===== */
+.bottom-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 100%;
+  max-width: 600px;
+  padding: 14px 14px calc(env(safe-area-inset-bottom, 0px) + 12px);
+  background: linear-gradient(
+    to top,
+    var(--bg-surface) 58%,
+    color-mix(in srgb, var(--bg-surface) 82%, transparent) 80%,
+    transparent
+  );
+  display: flex;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.bottom-dock > * {
+  pointer-events: auto;
+}
+
+.dock-cluster {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
+
+.dock-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stat-pill {
+  background: var(--btn-surface);
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  white-space: nowrap;
+}
+
+.mistake-badge {
+  background: var(--mistake-bg);
+  color: var(--mistake-border);
+  border: 1px solid color-mix(in srgb, var(--mistake-border) 45%, transparent);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-weight: 700;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.dock-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dock-btn {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--btn-surface);
+  color: var(--fg-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.dock-btn:active {
+  transform: scale(0.93);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.dock-icon {
+  display: grid;
+  place-items: center;
+}
+
+.dock-label {
+  display: none;
+}
+
+/* Iconic Tarteel Glowing Emerald Mic Button */
+.mic-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: none;
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: linear-gradient(145deg, #74c6ee, var(--accent));
+  box-shadow: 0 0 0 6px var(--accent-glow), var(--shadow-mic);
+  transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mic-btn:active {
+  transform: scale(0.95);
+}
+
+.mic-btn.recording {
+  background: linear-gradient(145deg, #e55346, #c63024);
+  box-shadow: 0 0 0 6px rgba(224, 75, 62, 0.28), 0 6px 20px rgba(201, 59, 43, 0.45);
+}
+
+.mic-ring {
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  opacity: 0.26;
+  pointer-events: none;
+  transition: transform 0.08s linear;
+}
+
+/* ===== Modals (Fixed Top Spacing & Full-Width Segmented Controls) ===== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.24s ease, background-color 0.24s ease, backdrop-filter 0.24s ease;
+}
+
+.modal-backdrop.is-open {
+  opacity: 1;
+  background: rgba(0, 0, 0, 0.46);
+  backdrop-filter: blur(3px);
+}
+
+.modal-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  max-height: 85dvh;
+  background: var(--bg-surface);
+  color: var(--fg-text);
+  border-radius: 22px 22px 0 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.22);
+  transform: translateY(100%);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.modal-backdrop.is-open .modal-sheet {
+  transform: translateY(0);
+}
+
+.modal-sheet::before {
+  content: "";
+  display: block;
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-muted) 32%, transparent);
+  margin: 8px auto 0;
+  flex-shrink: 0;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-pill);
+  color: var(--fg-text);
+  cursor: pointer;
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+}
+
+.jump-bar {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.jump-bar label {
+  display: block;
+  font-size: 13px;
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+}
+
+.jump-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.jump-controls input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-app);
+  color: var(--fg-text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+}
+
+.primary-small-btn {
+  border: none;
+  background: var(--accent-deep);
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 9px 18px;
+  font-family: var(--font-ui);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tabs-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.tab-btn {
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  padding: 11px 6px;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 2.5px solid transparent;
+}
+
+.tab-btn.active {
+  color: var(--accent-deep);
+  border-bottom-color: var(--accent);
+}
+
+.index-list {
+  overflow-y: auto;
+  padding: 8px 14px 20px;
+  flex: 1;
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+
+.index-row {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg-text);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 6px;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  text-align: right;
+}
+
+.index-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.index-main {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.index-side {
+  font-size: 12.5px;
+  color: var(--fg-muted);
+}
+
+.empty-index {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--fg-muted);
+  font-size: 14px;
+}

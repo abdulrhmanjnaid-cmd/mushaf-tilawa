@@ -1,0 +1,972 @@
+/* Enhanced 3D-hinted Page Turn Keyframes */
+@keyframes pageEnterNext {
+  0% {
+    opacity: 0;
+    transform: translateX(-30px) rotateY(4deg) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg) scale(1);
+  }
+}
+
+@keyframes pageEnterPrev {
+  0% {
+    opacity: 0;
+    transform: translateX(30px) rotateY(-4deg) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) rotateY(0deg) scale(1);
+  }
+}
+
+/* 3. Interactive Page Number Button & Floating Quick Page Scrubber */
+.footer-page-num {
+  border: none;
+  background: transparent;
+  padding: 4px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s ease;
+}
+
+.footer-page-num:active {
+  background: var(--bg-pill);
+  color: var(--accent-deep);
+  transform: scale(0.94);
+}
+
+.page-scrubber {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+  width: min(92vw, 540px);
+  z-index: 35;
+  background: color-mix(in srgb, var(--btn-surface) 92%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 11px 14px 13px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: toastSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.scrubber-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scrubber-preview {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scrubber-close-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-pill);
+  color: var(--fg-muted);
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* 4. Unified Frosted Glass Bottom Dock Pill + Live Audio Waveform Mic */
+.dock-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--btn-surface) 84%, transparent);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.dock-pill .dock-btn {
+  width: 42px;
+  height: 42px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+.dock-pill .dock-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.dock-pill .dock-btn:active {
+  transform: scale(0.9);
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.stat-pill {
+  background: color-mix(in srgb, var(--btn-surface) 82%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* Live Waveform & Dual Breathing Halo on Mic Button */
+.mic-ring-outer {
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mic-btn.recording .mic-ring-outer {
+  animation: micBreath 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes micBreath {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.42;
+  }
+  100% {
+    transform: scale(1.24);
+    opacity: 0;
+  }
+}
+
+.mic-wave {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+}
+
+.mic-btn.recording #mic-icon {
+  display: none;
+}
+
+.mic-btn.recording .mic-wave {
+  display: inline-flex;
+}
+
+.wave-bar {
+  width: 3.5px;
+  height: 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  transition: height 0.09s ease;
+  animation: waveIdle 1.1s ease-in-out infinite;
+}
+
+.wave-bar:nth-child(2) {
+  height: 18px;
+  animation-delay: 0.18s;
+}
+
+.wave-bar:nth-child(3) {
+  height: 12px;
+  animation-delay: 0.34s;
+}
+
+@keyframes waveIdle {
+  0%, 100% {
+    transform: scaleY(0.75);
+  }
+  50% {
+    transform: scaleY(1.12);
+  }
+}
+
+/* 5. Sliding Tab Indicator in Index Modal */
+.tabs-row {
+  position: relative;
+}
+
+.tab-btn {
+  border-bottom: none;
+  transition: color 0.2s ease;
+}
+
+.tabs-indicator {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 25%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--gold));
+  transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+}
+
+/* 6. Native iOS/Tarteel Pill Toggle Switches & Custom Range Sliders */
+.setting-toggle-row input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-muted) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.24s cubic-bezier(0.32, 0.72, 0, 1), border-color 0.24s ease;
+}
+
+.setting-toggle-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+  transition: transform 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.setting-toggle-row input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.setting-toggle-row input[type="checkbox"]:checked::after {
+  transform: translateX(20px);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-muted) 22%, transparent);
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px var(--accent-glow);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+input[type="range"]::-webkit-slider-thumb:active {
+  transform: scale(1.16);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px var(--accent-glow);
+  cursor: pointer;
+}
+
+/* 7. Draggable Sheet Header Cursor Hint */
+.modal-header {
+  touch-action: none;
+  user-select: none;
+}
+
+/* ===== v20 Polish: Clear Book-Gutter Spine Shadow & Petite Glass Dock Pill ===== */
+.mushaf-page {
+  position: relative;
+}
+
+.mushaf-page.page-odd {
+  border-left: 2.5px solid var(--spine-line);
+  box-shadow: none;
+}
+
+.mushaf-page.page-even {
+  border-right: 2.5px solid var(--spine-line);
+  box-shadow: none;
+}
+
+.mushaf-page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 26px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.mushaf-page.page-odd::before {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    rgba(60, 44, 20, 0.16) 0%,
+    rgba(60, 44, 20, 0.06) 42%,
+    transparent 100%
+  );
+}
+
+.mushaf-page.page-even::before {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    rgba(60, 44, 20, 0.16) 0%,
+    rgba(60, 44, 20, 0.06) 42%,
+    transparent 100%
+  );
+}
+
+[data-theme="light"] .mushaf-page.page-odd::before {
+  background: linear-gradient(
+    to right,
+    rgba(15, 23, 42, 0.11) 0%,
+    rgba(15, 23, 42, 0.04) 42%,
+    transparent 100%
+  );
+}
+
+[data-theme="light"] .mushaf-page.page-even::before {
+  background: linear-gradient(
+    to left,
+    rgba(15, 23, 42, 0.11) 0%,
+    rgba(15, 23, 42, 0.04) 42%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .mushaf-page.page-odd::before {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.22) 45%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .mushaf-page.page-even::before {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.22) 45%,
+    transparent 100%
+  );
+}
+
+/* More Compact, Refined Glass Dock Pill */
+.dock-pill {
+  padding: 3px 5px;
+  gap: 2px;
+}
+
+.dock-pill .dock-btn {
+  width: 35px;
+  height: 35px;
+}
+
+.dock-pill .dock-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+/* ===== v21 Polish: Edge-Screen Visible Spine Shadow & Directional Page Number ===== */
+.mushaf-page::before {
+  width: 46px;
+}
+
+.mushaf-page.page-odd {
+  border-left: 3px solid color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.mushaf-page.page-even {
+  border-right: 3px solid color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.mushaf-page.page-odd::before {
+  left: 0;
+  background: linear-gradient(
+    to right,
+    rgba(72, 48, 16, 0.28) 0%,
+    rgba(72, 48, 16, 0.14) 36%,
+    rgba(72, 48, 16, 0.04) 70%,
+    transparent 100%
+  );
+}
+
+.mushaf-page.page-even::before {
+  right: 0;
+  background: linear-gradient(
+    to left,
+    rgba(72, 48, 16, 0.28) 0%,
+    rgba(72, 48, 16, 0.14) 36%,
+    rgba(72, 48, 16, 0.04) 70%,
+    transparent 100%
+  );
+}
+
+[data-theme="light"] .mushaf-page.page-odd::before {
+  background: linear-gradient(
+    to right,
+    rgba(15, 23, 42, 0.2) 0%,
+    rgba(15, 23, 42, 0.09) 36%,
+    rgba(15, 23, 42, 0.025) 70%,
+    transparent 100%
+  );
+}
+
+[data-theme="light"] .mushaf-page.page-even::before {
+  background: linear-gradient(
+    to left,
+    rgba(15, 23, 42, 0.2) 0%,
+    rgba(15, 23, 42, 0.09) 36%,
+    rgba(15, 23, 42, 0.025) 70%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .mushaf-page.page-odd::before {
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.42) 38%,
+    rgba(0, 0, 0, 0.12) 72%,
+    transparent 100%
+  );
+}
+
+[data-theme="dark"] .mushaf-page.page-even::before {
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.42) 38%,
+    rgba(0, 0, 0, 0.12) 72%,
+    transparent 100%
+  );
+}
+
+/* Directional Mushaf Footer (Odd = Right, Even = Left) */
+.mushaf-footer {
+  padding: 4px 10px 2px;
+}
+
+.mushaf-page.page-odd .mushaf-footer {
+  justify-content: flex-start;
+}
+
+.mushaf-page.page-even .mushaf-footer {
+  justify-content: flex-end;
+}
+
+.footer-page-num {
+  background: var(--bg-pill);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  padding: 3px 12px;
+  font-size: 13px;
+}
+
+/* ===== v22 Polish: Unclipped Cairo Page Number & Non-Overlapping Focus Float Bar ===== */
+.footer-page-num {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  padding: 3px 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.app-shell.focus-mode.is-even-page .focus-float-bar {
+  left: auto;
+  right: 14px;
+}
+
+/* ===== Phase 1: Status Chip, Reactive Mic Ring, Labeled Dock & Streamlined Header ===== */
+
+/* 1.d Streamlined Header with 44px touch targets & generous surah title space */
+.top-bar {
+  gap: 6px;
+  padding-inline: 8px;
+}
+
+.top-actions {
+  gap: 2px;
+}
+
+.icon-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.meta-pill {
+  padding-block: 4px;
+  padding-inline-start: 10px;
+  padding-inline-end: 5px;
+  min-height: 44px;
+}
+
+.pill-bookmark-btn {
+  width: 34px;
+  height: 34px;
+}
+
+/* Reserve vertical space for labeled bottom dock + status chip so Quran text is never covered */
+.mushaf-stage {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 124px);
+}
+
+.page-scrubber {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 104px);
+}
+
+/* 1.a Visible Status Chip above bottom dock aligned with mic */
+.status-chip {
+  position: absolute;
+  inset-inline-start: 10px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 94px);
+  z-index: 26;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  min-height: 28px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--status-neutral-border);
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  box-shadow: var(--shadow-soft);
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  pointer-events: none;
+}
+
+.status-chip.is-hidden {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+}
+
+.status-chip[data-state="loading"] {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  border-color: var(--status-neutral-border);
+}
+
+.status-chip[data-state="listening"],
+.status-chip[data-state="locked"] {
+  background: var(--status-ok-bg);
+  color: var(--status-ok-fg);
+  border-color: var(--status-ok-border);
+}
+
+.status-chip[data-state="warn"] {
+  background: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+  border-color: var(--status-warn-border);
+}
+
+.status-chip[data-state="error"] {
+  background: var(--status-err-bg);
+  color: var(--status-err-fg);
+  border-color: var(--status-err-border);
+}
+
+.status-chip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.status-chip-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+@keyframes statusSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.status-chip[data-state="loading"] .status-chip-icon svg {
+  animation: statusSpin 0.95s linear infinite;
+}
+
+.status-chip-text {
+  white-space: nowrap;
+}
+
+.status-chip-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: 2px;
+  flex-shrink: 0;
+}
+
+.chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.24;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.chip-dot.is-filled {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+/* Compact status chip placement in Focus Mode (beside .focus-float-bar on footer row — zero overlap with line 15) */
+.app-shell.focus-mode .mushaf-footer {
+  min-height: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+.app-shell.focus-mode .status-chip {
+  inset-inline-start: auto;
+  inset-inline-end: 102px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  max-width: calc(100% - 176px);
+  font-size: 11px;
+  min-height: 26px;
+  padding: 3px 8px;
+  gap: 4px;
+}
+
+.app-shell.focus-mode.is-even-page .status-chip {
+  inset-inline-start: 102px;
+  inset-inline-end: auto;
+}
+
+/* 1.b State-Aware Reactive Mic Ring */
+.mic-btn {
+  --mic-ring-color: var(--accent);
+}
+
+.mic-btn[data-status="loading"] {
+  --mic-ring-color: var(--gold);
+}
+
+.mic-btn[data-status="listening"] {
+  --mic-ring-color: var(--accent);
+}
+
+.mic-btn[data-status="locked"] {
+  --mic-ring-color: var(--accent-deep);
+}
+
+.mic-btn[data-status="warn"] {
+  --mic-ring-color: var(--status-warn-fg);
+}
+
+.mic-btn[data-status="error"] {
+  --mic-ring-color: var(--status-err-fg);
+}
+
+.mic-ring {
+  border: 2.5px solid var(--mic-ring-color, var(--accent));
+  opacity: 0;
+  transition: transform 0.08s linear, opacity 0.1s linear, border-color 0.2s ease;
+}
+
+.mic-btn.recording .mic-ring {
+  opacity: var(--mic-ring-opacity, 0.42);
+}
+
+.mic-ring-outer {
+  border: 2px solid var(--mic-ring-color, var(--accent));
+  transition: border-color 0.2s ease;
+}
+
+.mic-btn.recording .mic-ring-outer {
+  animation: micBreath 2.2s ease-in-out infinite;
+}
+
+.focus-mic-btn.recording[data-status="listening"],
+.focus-mic-btn.recording[data-status="locked"] {
+  box-shadow: 0 0 0 3px var(--status-ok-border);
+}
+
+.focus-mic-btn.recording[data-status="warn"] {
+  box-shadow: 0 0 0 3px var(--status-warn-border);
+}
+
+.focus-mic-btn.recording[data-status="error"] {
+  box-shadow: 0 0 0 3px var(--status-err-border);
+}
+
+/* 1.c Labeled Bottom Dock Buttons (>= 44px touch targets, fits 360px cleanly) */
+.bottom-dock {
+  padding: 10px 10px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  gap: 8px;
+}
+
+.dock-cluster {
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+}
+
+.dock-pill {
+  width: 100%;
+  border-radius: 18px;
+  padding: 4px;
+  gap: 2px;
+  justify-content: space-between;
+}
+
+.dock-pill .dock-btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 44px;
+  min-height: 46px;
+  height: auto;
+  padding: 4px 2px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.dock-pill .dock-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.dock-label {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: inherit;
+}
+
+@media (max-width: 365px) {
+  .status-chip {
+    font-size: 11.5px;
+    padding: 3px 9px;
+  }
+
+  .dock-label {
+    font-size: 10px;
+  }
+}
+
+/* ===== Phase 2: Enriched Session Summary & Smart Weak Spots (Leitner) ===== */
+
+/* 2.a Error Type Grouping in Session Summary */
+.summary-error-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.summary-err-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--status-err-bg);
+  color: var(--status-err-fg);
+  border: 1px solid var(--status-err-border);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.summary-err-chip-count {
+  opacity: 0.88;
+}
+
+/* 2.b Smart Weak Spots Toolbar, Due Badges, Leitner Box & Long-List Performance */
+.weak-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 2px 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+
+.weak-toolbar-summary {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fg-muted);
+}
+
+.weak-drill-start-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-radius: 11px;
+  white-space: nowrap;
+}
+
+.weak-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 74px;
+}
+
+.weak-row.is-due {
+  background: color-mix(in srgb, var(--status-warn-bg) 42%, transparent);
+  border-radius: 10px;
+  padding-inline: 8px;
+}
+
+.weak-due-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+  border: 1px solid var(--status-neutral-border);
+}
+
+.weak-due-pill.is-due {
+  background: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+  border-color: var(--status-warn-border);
+}
+
+.weak-box-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+}
+
+.weak-resolve-btn {
+  min-height: 44px;
+  padding: 6px 11px;
+}
+
+/* Floating Weak-Spot Drill Bar */
+.weak-drill-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--status-warn-bg);
+  color: var(--status-warn-fg);
+  border-bottom: 1px solid var(--status-warn-border);
+  flex-shrink: 0;
+  z-index: 16;
+}
+
+.weak-drill-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.weak-drill-counter {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--status-warn-fg) 14%, transparent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.weak-drill-meta {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.weak-drill-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.weak-drill-btn {
+  min-height: 36px;
+  min-width: 44px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--status-warn-border);
+  background: var(--btn-surface);
+  color: var(--fg-text);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.weak-drill-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.weak-drill-btn.weak-drill-next {
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+  color: #ffffff;
+}
+
+.weak-drill-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--status-warn-fg);
+  font-size: 14px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+/* ===== Phase 3: Refined Sleek Dock & Inline Status Chip, Responsive Frame, Onboarding & Identity Polish ===== */

@@ -1,0 +1,130 @@
+/* ===== v30: زجاج سائل + حركة نابضية + مؤشر جهة الصفحة بدل الظل ===== */
+:root {
+  --spring: linear(0, 0.36 12%, 0.82 25%, 1.06 39%, 1.09 49%, 1.02 68%, 0.995 82%, 1);
+  --glass-tint: rgba(255, 255, 255, 0.55);
+  --glass-edge: rgba(255, 255, 255, 0.95);
+  --glass-drop: rgba(20, 40, 60, 0.14);
+}
+[data-theme="dark"] {
+  --glass-tint: rgba(150, 190, 225, 0.09);
+  --glass-edge: rgba(255, 255, 255, 0.24);
+  --glass-drop: rgba(0, 0, 0, 0.45);
+}
+
+/* إزالة ظل الكعب من الصفحات */
+#mushaf-stage .mushaf-page::before,
+#mushaf-stage .mushaf-page::after { content: none; }
+#mushaf-stage .mushaf-page { box-shadow: none; border-inline: 0; background-image: none; }
+#mushaf-stage .mushaf-neighbor-page { box-shadow: 0 0 0 1px var(--border); }
+
+/* مصحف صغير بجانب رقم الصفحة: النصف الملوّن هو جهتك (يمين/يسار) */
+#mushaf-stage .footer-page-num { gap: 8px; }
+#mushaf-stage .footer-page-num::before {
+  content: "";
+  width: 18px;
+  height: 12px;
+  border: 1.5px solid var(--gold);
+  border-radius: 3px;
+}
+#mushaf-stage .page-odd .footer-page-num::before {
+  background: linear-gradient(to right, transparent calc(50% - 0.75px), var(--gold) 0);
+}
+#mushaf-stage .page-even .footer-page-num::before {
+  background: linear-gradient(to left, transparent calc(50% - 0.75px), var(--gold) 0);
+}
+
+/* مادة الزجاج: لمعة على الحافة العلوية وانعكاس خافت في السفلى (دون blur حي) */
+#btn-index, .meta-pill, #btn-toggle-mode, #btn-settings, #btn-mode-switch, .bottom-dock {
+  background-image: linear-gradient(160deg, var(--glass-tint), transparent 46%, transparent 68%, var(--glass-tint));
+  box-shadow:
+    inset 0 1px 0.5px var(--glass-edge),
+    inset 0 -1px 0.5px color-mix(in srgb, var(--glass-edge) 40%, transparent),
+    0 8px 22px var(--glass-drop);
+}
+/* النوافذ العائمة: تمويه حقيقي لما خلفها */
+.mode-switch-menu, .page-scrubber {
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  backdrop-filter: blur(22px) saturate(1.8);
+  background: color-mix(in srgb, var(--bg-surface) 68%, transparent);
+  box-shadow: inset 0 1px 0.5px var(--glass-edge), 0 18px 40px var(--glass-drop);
+}
+
+/* الحركة */
+.top-bar button, .bottom-dock button, .mode-switch-menu button {
+  transition: scale 0.45s var(--spring);
+}
+.top-bar button:active, .bottom-dock button:active, .mode-switch-menu button:active {
+  scale: 0.92;
+  transition-duration: 0.08s;
+}
+.mode-switch-menu {
+  transform-origin: bottom left;
+  transform: translateY(24px) scale(0.45);
+  transition: transform 0.5s var(--spring), opacity 0.18s ease, visibility 0.2s;
+}
+.mode-switch-menu.is-open { transform: none; }
+.page-scrubber {
+  transform: translate(-50%, 28px) scale(0.86);
+  transition: transform 0.5s var(--spring), opacity 0.18s ease;
+}
+.page-scrubber.is-open { transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .top-bar button, .bottom-dock button, .mode-switch-menu, .page-scrubber { transition-duration: 0.01ms; }
+}
+
+/* ===== v32: الكلمة الحالية تتلوّن بنفسها، دون أي شكل خلفها ===== */
+#mushaf-stage .word-cursor-pill { display: none; }
+#mushaf-stage .word-token.active-word:not(.mistake-word) {
+  background: transparent;
+  transition: color 0.18s ease;
+}
+#mushaf-stage .word-token.active-word:not(.hidden-word):not(.mistake-word) {
+  color: var(--accent);
+  -webkit-text-stroke: 0.35px currentColor;
+}
+/* إن كانت مخفية: تُميَّز كتلتها فقط */
+#mushaf-stage .word-token.active-word.hidden-word::after {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* ===== v31: نوافذ أكثر تراصاً بأسلوب القوائم المجمّعة ===== */
+.modal-sheet .setting-group {
+  padding: 12px 14px;
+  margin-block: 0 10px;
+  border-radius: 18px;
+  box-shadow: none;
+}
+.modal-sheet .setting-title { font-size: 14px; margin-bottom: 8px; }
+.modal-sheet .setting-hint { font-size: 12px; line-height: 1.6; }
+.modal-sheet .setting-toggle-row .setting-title { margin-bottom: 2px; }
+
+.modal-sheet .index-row {
+  min-height: 52px;
+  margin: 0;
+  padding-block: 8px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  box-shadow: none;
+}
+.modal-sheet .index-row:first-of-type { border-radius: 16px 16px 0 0; }
+.modal-sheet .index-row:last-of-type { border-radius: 0 0 16px 16px; border-bottom-width: 0; }
+.modal-sheet :has(> .index-row) { row-gap: 0; }
+
+.modal-sheet .summary-kpi { padding: 10px 6px; border-radius: 16px; }
+.modal-sheet .summary-mistake-row { padding-block: 6px; }
+.modal-sheet .summary-actions { gap: 8px; }
+.modal-sheet .summary-actions button { min-height: 44px; padding-block: 8px; }
+
+/* ===== v33: ظهور سريع للكلمة بتلاشٍ خفيف ===== */
+#mushaf-stage .word-token.revealed.word-just-revealed {
+  animation: inkReveal 0.16s ease-out;
+}
+@keyframes inkReveal {
+  from { opacity: 0.25; }
+}
+/* يعود اللون الأزرق إلى لون النص بهدوء حين ينتقل التتبع */
+#mushaf-stage .word-token.revealed { transition: color 0.2s ease; }
+@media (prefers-reduced-motion: reduce) {
+  #mushaf-stage .word-token.revealed.word-just-revealed { animation: none; }
+}

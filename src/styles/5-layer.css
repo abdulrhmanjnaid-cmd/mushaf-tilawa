@@ -1,0 +1,1082 @@
+/* Hint & More / End-Test Dock Actions */
+.dock-action-btn {
+  min-height: 44px;
+  padding: 4px 12px;
+  border: none;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--fg-text);
+  font-family: var(--font-ui);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease, color 0.15s ease;
+}
+
+.dock-action-btn:active {
+  background: var(--bg-pill);
+  transform: scale(0.94);
+}
+
+.dock-hint-btn {
+  justify-self: start;
+}
+
+.dock-test-btn,
+.dock-end-test-btn {
+  justify-self: end;
+}
+
+.dock-action-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dock-action-label {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.hint-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hint-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+  opacity: 0.28;
+  transition: opacity 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+}
+
+.hint-dot.is-filled {
+  background: var(--primary);
+  opacity: 1;
+  transform: scale(1.18);
+}
+
+.dock-end-test-btn {
+  background: color-mix(in srgb, var(--due) 18%, transparent);
+  color: var(--due);
+  padding-inline: 16px;
+}
+
+/* Status chip centered cleanly right above the floating dock */
+.status-chip {
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 86px);
+  max-width: calc(100% - 28px);
+  min-height: 26px;
+  padding: 3px 11px;
+  font-size: 11.5px;
+}
+
+.status-chip.is-hidden {
+  opacity: 0;
+  transform: translate(50%, 6px);
+}
+
+.app-shell.focus-mode .status-chip {
+  inset-inline-start: auto;
+  inset-inline-end: 102px;
+  transform: none;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+}
+
+.app-shell.focus-mode .status-chip.is-hidden {
+  transform: translateY(6px);
+}
+
+.app-shell.focus-mode.is-even-page .status-chip {
+  inset-inline-start: 102px;
+  inset-inline-end: auto;
+}
+
+.page-scrubber {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 82px);
+}
+
+/* 3. Clean Word Hiding (Zero filter:blur / text-shadow blur, Fixed Word Width, 3 Hide Styles, 180ms Reveal) */
+.word-token {
+  position: relative;
+}
+
+.word-token.hidden-word {
+  color: transparent;
+  background: transparent;
+  filter: none;
+  text-shadow: none;
+  box-shadow: none;
+  border-radius: 0;
+  user-select: none;
+}
+
+/* Default Hide Style: blocks */
+.word-token.hidden-word::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 62%;
+  height: 0.45em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  pointer-events: none;
+}
+
+/* Hide Style: dots */
+[data-hide-style="dots"] .word-token.hidden-word::after {
+  height: 0;
+  width: 64%;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 2.5px dotted color-mix(in srgb, var(--primary) 34%, transparent);
+}
+
+@keyframes wordSoftReveal {
+  0% {
+    opacity: 0.25;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.word-token.word-just-revealed {
+  animation: wordSoftReveal 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 4. Weak-Spot Words: Soft --due 14% Background Pill (No Underline, Zero Layout Shift) + 60ms Stagger + Popover + Summary Bar */
+.word-token.weak-spot-word:not(.mistake-word).revealed {
+  background: color-mix(in srgb, var(--due) 14%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--due) 14%, transparent);
+  border-radius: 8px;
+}
+
+@keyframes weakStaggerReveal {
+  0% {
+    background: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+  100% {
+    background: color-mix(in srgb, var(--due) 14%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--due) 14%, transparent);
+  }
+}
+
+.word-token.weak-stagger-in {
+  animation: weakStaggerReveal 220ms ease both;
+}
+
+.weak-word-popover {
+  position: absolute;
+  z-index: 38;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-surface) 97%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid color-mix(in srgb, var(--due) 45%, var(--border));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+  font-family: var(--font-ui);
+  white-space: nowrap;
+}
+
+.weak-popover-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--fg-text);
+}
+
+.weak-popover-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 6px 10px;
+  min-height: 32px;
+  background: var(--primary);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.weak-summary-bar {
+  position: absolute;
+  inset-inline: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--due) 14%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--due) 42%, transparent);
+  box-shadow: var(--shadow-soft);
+  font-family: var(--font-ui);
+}
+
+.weak-summary-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg-text);
+  flex: 1;
+}
+
+.weak-summary-view-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 6px 12px;
+  min-height: 34px;
+  background: var(--due);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.weak-summary-close-btn {
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+/* ===== Polish Pass 6: Menu Positioning, Status Chip Footer Alignment, Block Baseline, Seamless Page Behind Dock & Disabled Eye in Test ===== */
+
+/* 2. Place #status-chip cleanly on the footer row opposite the page number (zero overlap with center mic or line 15) */
+.status-chip {
+  inset-inline-start: auto;
+  inset-inline-end: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 95px);
+  transform: translateY(0);
+  max-width: calc(100% - 92px);
+  min-height: 26px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+}
+
+.status-chip.is-hidden {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.app-shell.is-even-page .status-chip {
+  inset-inline-start: 14px;
+  inset-inline-end: auto;
+}
+
+.app-shell.focus-mode .status-chip {
+  inset-inline-start: auto;
+  inset-inline-end: 64px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+}
+
+.app-shell.focus-mode.is-even-page .status-chip {
+  inset-inline-start: 64px;
+  inset-inline-end: auto;
+}
+
+/* 3. Align hidden-word blocks & dots vertically with Arabic letter bodies */
+.word-token.hidden-word::after {
+  top: 63%;
+  height: 0.42em;
+}
+
+[data-hide-style="dots"] .word-token.hidden-word::after {
+  top: 67%;
+}
+
+/* 4. Extend Mushaf page & book-spine seamlessly behind the floating dock (no abrupt bottom cutoff box) */
+.mushaf-stage {
+  padding-bottom: 0;
+}
+
+.mushaf-page-frame {
+  padding: 4px 9px calc(env(safe-area-inset-bottom, 0px) + 90px);
+  transition: padding-bottom 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.app-shell.focus-mode .mushaf-page-frame {
+  padding-bottom: 2px;
+}
+
+/* 5. Disabled visual state for eye toggle & hide-mode selector during Test Mode */
+.eye-toggle-btn:disabled,
+#hide-mode-selector .seg-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* ===== Smart Test Mode UI: 4-Col Selector, Top Progress Track & Summary Spots ===== */
+.segmented.cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.test-active-bar {
+  padding: 6px 12px 7px;
+  gap: 10px;
+}
+
+.test-bar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.test-bar-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.test-score-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.test-score-pass {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--status-ok-bg);
+  color: var(--status-ok-fg);
+}
+
+.test-score-fail {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--status-err-bg);
+  color: var(--status-err-fg);
+}
+
+.test-spots-track {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.test-spot-seg {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg-muted) 22%, transparent);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.test-spot-seg.is-current {
+  background: var(--due);
+  transform: scaleY(1.25);
+}
+
+.test-spot-seg.is-passed {
+  background: var(--primary);
+}
+
+.test-spot-seg.is-failed {
+  background: var(--mistake-border);
+}
+
+.test-bar-skip-btn {
+  border: 1px solid color-mix(in srgb, var(--due) 50%, transparent);
+  background: var(--btn-surface);
+  color: var(--fg-text);
+  border-radius: 999px;
+  padding: 5px 12px;
+  min-height: 32px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.test-bar-skip-btn:active {
+  transform: scale(0.94);
+}
+
+.summary-test-score {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.test-spot-badge-pass {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--status-ok-bg);
+  color: var(--status-ok-fg);
+}
+
+.test-spot-badge-fail {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--status-err-bg);
+  color: var(--status-err-fg);
+}
+
+/* ===== Bottom Dock Mode Switcher, Continuous Listen Player & Smooth Connected Ayah Highlight ===== */
+.dock-mode-switch-btn {
+  justify-self: end;
+  background: color-mix(in srgb, var(--bg-pill) 88%, transparent);
+  padding-inline: 13px;
+  min-height: 38px;
+}
+
+.listen-nav-group {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dock-icon-mini-btn {
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg-pill) 85%, transparent);
+  color: var(--fg-text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.dock-icon-mini-btn:active {
+  background: var(--border);
+  transform: scale(0.92);
+}
+
+.dock-mode-switch-btn svg {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dock-mode-switch-btn.is-menu-open svg {
+  transform: rotate(180deg);
+}
+
+.mode-switch-menu {
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+  width: 226px;
+  padding: 8px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg-surface) 96%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 36;
+  transform-origin: bottom left;
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.93);
+  visibility: hidden;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition:
+    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.28s;
+}
+
+.mode-switch-menu.is-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Collapsible reciter drawer: hidden until "وضع التلاوة" is clicked */
+.mode-reciter-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.mode-reciter-drawer.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.mode-reciter-drawer-inner {
+  overflow: hidden;
+}
+
+.mode-menu-section-label {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fg-muted);
+  padding: 2px 10px 4px;
+}
+
+.mode-menu-item {
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--fg-text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: right;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.mode-menu-item:active {
+  background: var(--bg-pill);
+}
+
+.mode-menu-item.is-selected {
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.mode-menu-divider {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--border);
+  opacity: 0.7;
+}
+
+.mode-reciter-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 2px 2px 0;
+}
+
+.mode-reciter-pill {
+  min-height: 32px;
+  padding: 4px 4px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-pill) 85%, transparent);
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.mode-reciter-pill.is-selected {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 38%, transparent);
+  color: var(--primary);
+}
+
+/* Smooth Connected Ayah Highlight Bands (Zero gaps between words, fluid glide between ayahs) */
+.ayah-highlight-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.ayah-highlight-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--primary) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 16%, transparent);
+  opacity: 0;
+  will-change: transform, width, height, opacity;
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease;
+}
+
+.ayah-highlight-band.is-visible {
+  opacity: 1;
+}
+
+.ayah-highlight-band.is-instant {
+  transition: opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ayah-highlight-band {
+    transition: none;
+  }
+}
+
+/* ===== Fluid Dual-Layer Mushaf Spread & Leaf-Turn Page Transitions ===== */
+.mushaf-stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.mushaf-page {
+  position: relative;
+  z-index: 2;
+  will-change: transform;
+}
+
+.mushaf-page.is-swiping {
+  transition: none !important;
+}
+
+.mushaf-page.is-snap-back {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-turn-ghost {
+  position: absolute !important;
+  inset: 0 !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+  z-index: 6 !important;
+  contain: layout style paint;
+  will-change: transform, opacity;
+}
+
+/* 1. Gliding across the SAME open two-page spread (Right page <-> Left page across center spine) */
+@keyframes ghostSpreadNext {
+  0% {
+    transform: translate3d(var(--ghost-start-x, 0px), 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes ghostSpreadPrev {
+  0% {
+    transform: translate3d(var(--ghost-start-x, 0px), 0, 0);
+  }
+  100% {
+    transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes pageSpreadNextIn {
+  0% {
+    transform: translate3d(calc(-100% + var(--ghost-start-x, 0px)), 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pageSpreadPrevIn {
+  0% {
+    transform: translate3d(calc(100% + var(--ghost-start-x, 0px)), 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.page-turn-ghost.ghost-spread-next {
+  box-shadow: -12px 0 28px rgba(0, 0, 0, 0.12);
+  animation: ghostSpreadNext 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.page-turn-ghost.ghost-spread-prev {
+  box-shadow: 12px 0 28px rgba(0, 0, 0, 0.12);
+  animation: ghostSpreadPrev 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mushaf-page.turn-spread-next {
+  animation: pageSpreadNextIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mushaf-page.turn-spread-prev {
+  animation: pageSpreadPrevIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 2. Turning a physical leaf over the spine (Left page -> next Right page, or Right page -> prev Left page) */
+@keyframes ghostLeafNext {
+  0% {
+    transform: translate3d(var(--ghost-start-x, 0px), 0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(104%, 0, 0) scale(0.985);
+    opacity: 0.94;
+  }
+}
+
+@keyframes ghostLeafPrev {
+  0% {
+    transform: translate3d(var(--ghost-start-x, 0px), 0, 0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-104%, 0, 0) scale(0.985);
+    opacity: 0.94;
+  }
+}
+
+@keyframes pageLeafNextIn {
+  0% {
+    transform: translate3d(-18%, 0, 0) scale(0.978);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pageLeafPrevIn {
+  0% {
+    transform: translate3d(18%, 0, 0) scale(0.978);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+.page-turn-ghost.ghost-leaf-next {
+  box-shadow: -18px 0 36px rgba(0, 0, 0, 0.18);
+  animation: ghostLeafNext 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.page-turn-ghost.ghost-leaf-prev {
+  box-shadow: 18px 0 36px rgba(0, 0, 0, 0.18);
+  animation: ghostLeafPrev 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mushaf-page.turn-leaf-next {
+  animation: pageLeafNextIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mushaf-page.turn-leaf-prev {
+  animation: pageLeafPrevIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes pageSoftFadeIn {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.mushaf-page.turn-fade {
+  animation: pageSoftFadeIn 0.24s ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-switch-menu,
+  .mode-reciter-drawer,
+  .dock-mode-switch-btn svg,
+  .mushaf-page.is-snap-back {
+    transition: none;
+  }
+  .page-turn-ghost,
+  .mushaf-page.turn-spread-next,
+  .mushaf-page.turn-spread-prev,
+  .mushaf-page.turn-leaf-next,
+  .mushaf-page.turn-leaf-prev,
+  .mushaf-page.turn-fade {
+    animation: none !important;
+  }
+}
+/* ===== iOS Liquid Glass Design System & Fluid Spring Motion ===== */
+
+:root {
+  /* Balanced Creamy Frosted Glass — Warm Mushaf Paper */
+  --lg-surface: rgba(253, 249, 240, 0.68);
+  --lg-popover: rgba(253, 249, 240, 0.74);
+  --lg-sheet: rgba(252, 248, 238, 0.88);
+  --lg-pill: rgba(255, 253, 248, 0.64);
+  --lg-card-bg: rgba(255, 253, 248, 0.56);
+  --lg-card-border: rgba(138, 106, 52, 0.17);
+  --lg-card-rim: rgba(255, 255, 255, 0.86);
+  --lg-pill-active: rgba(56, 130, 168, 0.16);
+  --lg-border: rgba(138, 106, 52, 0.24);
+  --lg-rim-top: rgba(255, 255, 255, 0.94);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.02) 52%, rgba(255, 255, 255, 0.1) 100%);
+  --lg-shadow: 0 8px 24px rgba(46, 36, 18, 0.11), 0 2px 6px rgba(46, 36, 18, 0.05);
+  --lg-shadow-float: 0 18px 42px rgba(46, 36, 18, 0.17), 0 4px 10px rgba(46, 36, 18, 0.07);
+  --lg-shadow-pill: 0 3px 10px rgba(46, 36, 18, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  --lg-btn-grad: linear-gradient(135deg, #56a8d1 0%, #2b6f94 100%);
+  --lg-btn-border: rgba(255, 255, 255, 0.48);
+  --lg-blur: 14px;
+  --lg-blur-sheet: 22px;
+  --lg-sat: 180%;
+  --lg-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --lg-spring-pop: cubic-bezier(0.32, 1.24, 0.6, 1);
+  --lg-toast-bg: rgba(22, 26, 30, 0.74);
+  --lg-toast-border: rgba(255, 255, 255, 0.24);
+}
+
+[data-theme="light"] {
+  /* Balanced Creamy Frosted Glass — Pure Light */
+  --lg-surface: rgba(255, 255, 255, 0.68);
+  --lg-popover: rgba(255, 255, 255, 0.72);
+  --lg-sheet: rgba(255, 255, 255, 0.88);
+  --lg-pill: rgba(255, 255, 255, 0.72);
+  --lg-card-bg: rgba(255, 255, 255, 0.58);
+  --lg-card-border: rgba(15, 23, 42, 0.12);
+  --lg-card-rim: rgba(255, 255, 255, 0.96);
+  --lg-pill-active: rgba(46, 134, 181, 0.16);
+  --lg-border: rgba(15, 23, 42, 0.16);
+  --lg-rim-top: rgba(255, 255, 255, 0.98);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.03) 52%, rgba(255, 255, 255, 0.12) 100%);
+  --lg-shadow: 0 8px 24px rgba(15, 23, 42, 0.1), 0 2px 6px rgba(15, 23, 42, 0.05);
+  --lg-shadow-float: 0 18px 44px rgba(15, 23, 42, 0.16), 0 4px 10px rgba(15, 23, 42, 0.06);
+  --lg-shadow-pill: 0 3px 10px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --lg-btn-grad: linear-gradient(135deg, #52a9d6 0%, #246c94 100%);
+  --lg-btn-border: rgba(255, 255, 255, 0.52);
+  --lg-toast-bg: rgba(20, 24, 28, 0.74);
+  --lg-toast-border: rgba(255, 255, 255, 0.24);
+}
+
+[data-theme="dark"] {
+  /* Balanced Neutral Smoked Frosted Glass — Zero Green Cast */
+  --lg-surface: rgba(18, 27, 38, 0.64);
+  --lg-popover: rgba(18, 27, 38, 0.7);
+  --lg-sheet: rgba(16, 24, 34, 0.84);
+  --lg-pill: rgba(206, 228, 246, 0.085);
+  --lg-card-bg: rgba(206, 228, 246, 0.065);
+  --lg-card-border: rgba(196, 224, 246, 0.15);
+  --lg-card-rim: rgba(218, 238, 255, 0.18);
+  --lg-pill-active: rgba(102, 188, 230, 0.22);
+  --lg-border: rgba(198, 226, 248, 0.2);
+  --lg-rim-top: rgba(222, 240, 255, 0.3);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.01) 50%, rgba(255, 255, 255, 0.04) 100%);
+  --lg-shadow: 0 10px 28px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.24);
+  --lg-shadow-float: 0 20px 48px rgba(0, 0, 0, 0.58), 0 4px 12px rgba(0, 0, 0, 0.32);
+  --lg-shadow-pill: 0 3px 10px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --lg-btn-grad: linear-gradient(135deg, #7cc9ee 0%, #3e90ba 62%, #286a8f 100%);
+  --lg-btn-border: rgba(218, 242, 255, 0.42);
+  --lg-blur: 14px;
+  --lg-blur-sheet: 22px;
+  --lg-sat: 180%;
+  --lg-toast-bg: rgba(18, 27, 38, 0.76);
+  --lg-toast-border: rgba(255, 255, 255, 0.22);
+}
+
+[data-theme="dark"][data-dark-comfort="true"] {
+  /* Balanced Neutral Calm Glass — Low-Contrast Night */
+  --lg-surface: rgba(21, 29, 38, 0.74);
+  --lg-popover: rgba(21, 29, 38, 0.78);
+  --lg-sheet: rgba(19, 27, 35, 0.84);
+  --lg-pill: rgba(255, 255, 255, 0.06);
+  --lg-card-bg: rgba(255, 255, 255, 0.045);
+  --lg-card-border: rgba(255, 255, 255, 0.11);
+  --lg-card-rim: rgba(255, 255, 255, 0.12);
+  --lg-pill-active: rgba(86, 158, 194, 0.18);
+  --lg-border: rgba(255, 255, 255, 0.14);
+  --lg-rim-top: rgba(255, 255, 255, 0.17);
+  --lg-sheen: linear-gradient(155deg, rgba(255, 255, 255, 0.07) 0%, transparent 55%, rgba(255, 255, 255, 0.02) 100%);
+  --lg-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+  --lg-shadow-float: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --lg-shadow-pill: 0 3px 10px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --lg-btn-grad: linear-gradient(135deg, #63a7c9 0%, #387596 100%);
+  --lg-btn-border: rgba(200, 228, 246, 0.26);
+  --lg-toast-bg: rgba(26, 30, 34, 0.78);
+  --lg-toast-border: rgba(255, 255, 255, 0.15);
+}
+
+/* 1. Seamless Floating Top Bar (Zero horizontal cutoff line + Zero GPU blur stalls on page swipes) */
+.top-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: none;
+  box-shadow: none;
+  padding: calc(env(safe-area-inset-top, 0px) + 7px) 10px 5px;
+  z-index: 25;
+  pointer-events: none;
+  transition:
+    transform 0.24s var(--lg-spring),
+    opacity 0.18s ease;
+}
+
+.top-bar > * {
+  pointer-events: auto;
+}
+
+.app-shell.focus-mode .top-bar {
+  display: flex;
+  opacity: 0;
+  transform: translateY(-120%);
+  margin-top: 0;
+  pointer-events: none;
+}
+
+.app-shell.focus-mode .top-bar > * {
+  pointer-events: none;
+}
+
+.mushaf-page-frame {
+  padding: calc(env(safe-area-inset-top, 0px) + 58px) 9px calc(env(safe-area-inset-bottom, 0px) + 90px);
+  transition:
+    padding-top 0.24s var(--lg-spring),
+    padding-bottom 0.24s var(--lg-spring);
+}
+
+.app-shell.focus-mode .mushaf-page-frame {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 4px);
+  padding-bottom: 2px;
+}
+
+.test-active-bar:not(.hidden),
+.download-banner:not(.hidden),
+.weak-drill-bar:not(.hidden) {
+  margin-top: calc(env(safe-area-inset-top, 0px) + 60px);
+}
+
+.download-banner:not(.hidden) {
+  position: relative;
+  z-index: 16;
+  margin-inline: 10px;
+  margin-bottom: 4px;
+  border-radius: 16px;
+  padding: 9px 14px;
+  background: var(--lg-sheen), var(--lg-surface);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat));
+  border: 1px solid var(--lg-border);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    var(--lg-shadow-pill);
+}
+
+.test-active-bar:not(.hidden) ~ .mushaf-stage .mushaf-page-frame,
+.download-banner:not(.hidden) ~ .mushaf-stage .mushaf-page-frame,
+.weak-drill-bar:not(.hidden) ~ .mushaf-stage .mushaf-page-frame {
+  padding-top: 6px;
+}
+
+.toast {
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+}
+
+.top-bar .icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: var(--lg-sheen), var(--lg-pill);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  transition:
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.top-bar .icon-btn:active {
+  transform: scale(0.91);
+  background: var(--lg-pill-active);
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--lg-border));
+}
+
+.top-bar .eye-toggle-btn.is-active {
+  background: var(--lg-sheen), var(--lg-pill-active);
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  color: var(--accent-deep);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim-top),
+    0 3px 10px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+[data-theme="dark"] .top-bar .eye-toggle-btn.is-active {
+  color: #8fd4f5;
+}
+
+.meta-pill {
+  border-radius: 999px;
+  padding: 4px 12px 4px 6px;
+  min-height: 42px;
+  background: var(--lg-sheen), var(--lg-pill);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-pill);
+  transition:
+    transform 0.16s var(--lg-spring),
+    background-color 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.meta-pill:active {
+  transform: scale(0.97);
+}
+
+.meta-pill .icon-btn,
+.bookmark-btn {
+  border-radius: 999px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
