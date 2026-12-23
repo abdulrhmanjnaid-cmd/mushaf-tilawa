@@ -3,7 +3,7 @@ import "@fontsource/amiri-quran/arabic-400.css";
 import "@fontsource/cairo/arabic-400.css";
 import "@fontsource/cairo/arabic-600.css";
 import "@fontsource/cairo/arabic-700.css";
-import "@fontsource/aref-ruqaa/arabic-700.css";
+import "@fontsource/reem-kufi/arabic-700.css";
 import "./styles.css";
 import {
   isQuranCached,
