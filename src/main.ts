@@ -508,7 +508,7 @@ function setFocusMode(enabled: boolean): void {
   isFocusMode = enabled;
   suppressResizeFit = true;
   elAppShell.classList.add("focus-transitioning");
-  elAppShell.classList.toggle("focus-mode", enabled);
+  elAppShell.classList.toggle("bars-hidden", enabled);
   elFocusFloatBar.setAttribute("aria-hidden", enabled ? "false" : "true");
   updateListenControlsUi();
 
@@ -791,110 +791,14 @@ function syncListenReciterUi(): void {
   });
 }
 
-function updateListenHighlightBands(instant: boolean): void {
-  const existingBands = Array.from(elAyahHighlightLayer.querySelectorAll<HTMLDivElement>(".ayah-highlight-band"));
-  if (!listenHighlightRef || pendingPageFit) {
-    existingBands.forEach((b) => b.classList.remove("is-visible"));
-    return;
-  }
-
+// تظليل التلاوة: تتلوّن كلمات الآية نفسها كما في التتبع، دون أشرطة
+function updateListenHighlightBands(_instant: boolean): void {
+  elMushafContent.querySelectorAll(".listen-word").forEach((el) => el.classList.remove("listen-word"));
+  if (!listenHighlightRef) return;
   const { surah, ayah } = listenHighlightRef;
-  const wordEls = Array.from(
-    elMushafContent.querySelectorAll<HTMLElement>(`.word-token[data-surah="${surah}"][data-ayah="${ayah}"]`)
-  );
-  if (wordEls.length === 0) {
-    existingBands.forEach((b) => b.classList.remove("is-visible"));
-    return;
-  }
-
-  // Group elements by visual line so each line renders ONE continuous seamless block
-  const lineGroups = new Map<string | HTMLElement, HTMLElement[]>();
-  for (const el of wordEls) {
-    const lineRow = el.closest<HTMLElement>(".mushaf-line");
-    if (lineRow) {
-      let arr = lineGroups.get(lineRow);
-      if (!arr) {
-        arr = [];
-        lineGroups.set(lineRow, arr);
-      }
-      arr.push(el);
-    } else {
-      const box = getOffsetWithinFrame(el, elPageFrame);
-      if (!box) continue;
-      const bucket = `y_${Math.round(box.y / 14)}`;
-      let arr = lineGroups.get(bucket);
-      if (!arr) {
-        arr = [];
-        lineGroups.set(bucket, arr);
-      }
-      arr.push(el);
-    }
-  }
-
-  // Include trailing ayah-number badge if it sits on the same line right after the last word
-  const lastWord = wordEls[wordEls.length - 1];
-  const nextSib = lastWord?.nextElementSibling as HTMLElement | null;
-  if (nextSib && nextSib.classList.contains("ayah-number")) {
-    const lineRow = nextSib.closest<HTMLElement>(".mushaf-line");
-    if (lineRow && lineGroups.has(lineRow)) {
-      lineGroups.get(lineRow)!.push(nextSib);
-    }
-  }
-
-  const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
-  for (const group of lineGroups.values()) {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const el of group) {
-      const box = getOffsetWithinFrame(el, elPageFrame);
-      if (!box || box.w <= 0 || box.h <= 0) continue;
-      if (box.x < minX) minX = box.x;
-      if (box.x + box.w > maxX) maxX = box.x + box.w;
-      if (box.y < minY) minY = box.y;
-      if (box.y + box.h > maxY) maxY = box.y + box.h;
-    }
-    if (minX < maxX && minY < maxY) {
-      const padX = 5;
-      const padY = 1;
-      rects.push({
-        x: Math.max(2, minX - padX),
-        y: minY - padY,
-        w: maxX - minX + padX * 2,
-        h: maxY - minY + padY * 2,
-      });
-    }
-  }
-
-  while (existingBands.length < rects.length) {
-    const band = document.createElement("div");
-    band.className = "ayah-highlight-band";
-    elAyahHighlightLayer.appendChild(band);
-    existingBands.push(band);
-  }
-
-  rects.forEach((r, idx) => {
-    const band = existingBands[idx];
-    const wasVisible = band.classList.contains("is-visible");
-    if (instant || !wasVisible) {
-      band.classList.add("is-instant");
-    } else {
-      band.classList.remove("is-instant");
-    }
-    band.style.width = `${r.w.toFixed(1)}px`;
-    band.style.height = `${r.h.toFixed(1)}px`;
-    band.style.transform = `translate3d(${r.x.toFixed(1)}px, ${r.y.toFixed(1)}px, 0)`;
-    if (!wasVisible) {
-      void band.offsetWidth;
-      band.classList.remove("is-instant");
-    }
-    band.classList.add("is-visible");
-  });
-
-  for (let i = rects.length; i < existingBands.length; i++) {
-    existingBands[i].classList.remove("is-visible");
-  }
+  elMushafContent
+    .querySelectorAll(`.word-token[data-surah="${surah}"][data-ayah="${ayah}"]`)
+    .forEach((el) => el.classList.add("listen-word"));
 }
 
 function clearListenAyahHighlight(): void {
@@ -5251,3 +5155,17 @@ async function init(): Promise<void> {
 }
 
 void init();
+
+// شرح الموضع (السورة يميناً والجزء يساراً) يظهر مكان الشريط العلوي عند إخفائه
+const focusCaption = document.createElement("div");
+focusCaption.className = "focus-caption";
+const captionSurah = document.createElement("span");
+const captionJuz = document.createElement("span");
+focusCaption.append(captionSurah, captionJuz);
+elAppShell.prepend(focusCaption);
+const syncCaption = () => {
+  captionSurah.textContent = elMetaSurah.textContent;
+  captionJuz.textContent = elMetaSub.textContent?.split("|").pop()?.trim() ?? "";
+};
+new MutationObserver(syncCaption).observe(elMetaSurah.parentElement ?? elMetaSurah, { childList: true, characterData: true, subtree: true });
+syncCaption();
