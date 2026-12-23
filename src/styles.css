@@ -5912,17 +5912,15 @@ html.theme-transitioning *::after {
 .modal-sheet .summary-actions { gap: 8px; }
 .modal-sheet .summary-actions button { min-height: 44px; padding-block: 8px; }
 
-/* ===== v33: ظهور الكلمة كأن الحبر ينساب من اليمين إلى اليسار ===== */
+/* ===== v33: ظهور سريع للكلمة بتلاشٍ خفيف ===== */
 #mushaf-stage .word-token.revealed.word-just-revealed {
-  animation: inkReveal 0.55s cubic-bezier(0.33, 0, 0.2, 1) backwards;
+  animation: inkReveal 0.16s ease-out;
 }
 @keyframes inkReveal {
-  from { opacity: 0; filter: blur(5px); clip-path: inset(-60% -15% -60% 100%); }
-  35% { opacity: 1; }
-  to { opacity: 1; filter: blur(0); clip-path: inset(-60% -15% -60% -15%); }
+  from { opacity: 0.25; }
 }
 /* يعود اللون الأزرق إلى لون النص بهدوء حين ينتقل التتبع */
-#mushaf-stage .word-token.revealed { transition: color 0.45s ease; }
+#mushaf-stage .word-token.revealed { transition: color 0.2s ease; }
 @media (prefers-reduced-motion: reduce) {
   #mushaf-stage .word-token.revealed.word-just-revealed { animation: none; }
 }
