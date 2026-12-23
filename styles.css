@@ -1,0 +1,10 @@
+/* الترتيب مهم: كل ملف يتجاوز ما قبله */
+@import "./styles/1-layer.css";
+@import "./styles/2-layer.css";
+@import "./styles/3-layer.css";
+@import "./styles/4-layer.css";
+@import "./styles/5-layer.css";
+@import "./styles/6-layer.css";
+@import "./styles/9-glass.css";
+@import "./styles/review.css";
+@import "./styles/focus.css";
