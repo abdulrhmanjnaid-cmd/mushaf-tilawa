@@ -1026,6 +1026,7 @@ function setReciterDrawerOpen(open: boolean): void {
 }
 
 function setModeSwitchMenuOpen(open: boolean): void {
+  if (open) setScrubberOpen(false);
   elModeSwitchMenu.classList.toggle("is-open", open);
   elModeSwitchMenu.setAttribute("aria-hidden", open ? "false" : "true");
   elBtnModeSwitch.setAttribute("aria-expanded", open ? "true" : "false");
@@ -3890,6 +3891,7 @@ function updateTabIndicator(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): 
 }
 
 function setScrubberOpen(open: boolean): void {
+  if (open) closeModeSwitchMenu();
   elPageScrubber.classList.toggle("is-open", open);
   elPageScrubber.setAttribute("aria-hidden", open ? "false" : "true");
 }
