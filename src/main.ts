@@ -1,3 +1,4 @@
+import { PLAN_KEY, renderPlan } from "./planView";
 import { renderSessions, saveSession } from "./reviewScreen";
 import "@fontsource/amiri-quran/arabic-400.css";
 import "@fontsource/cairo/arabic-400.css";
@@ -1452,6 +1453,7 @@ function exportBackupJson(): void {
     exportedAt: new Date().toISOString(),
     settings,
     progress,
+    plan: JSON.parse(localStorage.getItem(PLAN_KEY) ?? "null"),
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -1471,6 +1473,7 @@ async function importBackupJson(file: File): Promise<void> {
     const parsed = JSON.parse(text) as {
       settings?: Partial<AppSettings>;
       progress?: Partial<ProgressStore>;
+      plan?: unknown;
     };
     if (!parsed || typeof parsed !== "object" || (!parsed.settings && !parsed.progress)) {
       throw new Error("Invalid backup file");
@@ -1514,6 +1517,7 @@ async function importBackupJson(file: File): Promise<void> {
       saveSettings(settings);
     }
 
+    if (parsed.plan) localStorage.setItem(PLAN_KEY, JSON.stringify(parsed.plan));
     if (parsed.progress) {
       const pr = parsed.progress;
       if (pr.weakSpots && typeof pr.weakSpots === "object") progress.weakSpots = pr.weakSpots;
@@ -3632,7 +3636,7 @@ function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void
   });
   // زر «مراجعتي» وزر العنوان يفتحان شاشتين مختلفتين من النافذة نفسها
   const asReview = tab === "weakspots" || tab === "reviewed";
-  showSessions = false;
+  reviewView = "plan";
   elModalIndex.classList.toggle("as-review", asReview);
   const heading = elModalIndex.querySelector("h2, h3");
   if (heading) heading.textContent = asReview ? "مراجعتي" : "فهرس المصحف";
@@ -3692,35 +3696,41 @@ function renderSearchResults(rawQuery: string): void {
   }
 }
 
-let showSessions = false;
+let reviewView: "plan" | "sessions" | "" = "plan";
 
 // تبويب «مراجعتي» يجمع المستحق والصفحات والجلسات في مكان واحد
 function renderIndexList(): void {
   const inReview = currentIndexTab === "weakspots" || currentIndexTab === "reviewed";
-  if (!inReview) showSessions = false;
   if (!repo || !inReview || elInputQuranSearch.value.trim().length >= 2) {
     renderIndexBody();
     return;
   }
   document.querySelector('.tab-btn[data-tab="weakspots"]')?.classList.add("active");
-  if (showSessions) renderSessions(elIndexList, toArabicDigits);
+  if (reviewView === "plan") {
+    renderPlan(elIndexList, {
+      ar: toArabicDigits,
+      surah: (page) => [...(repo?.surahs ?? [])].reverse().find((s) => s.startPage <= page)?.name ?? "",
+      open: (page) => { closeModal(elModalIndex); void navigateToPage(page); },
+    });
+  } else if (reviewView === "sessions") renderSessions(elIndexList, toArabicDigits);
   else renderIndexBody();
 
   const bar = document.createElement("div");
   bar.className = "review-switch";
   const views = [
-    ["المستحق", "weakspots", false],
-    ["الصفحات", "reviewed", false],
-    ["الجلسات", "weakspots", true],
+    ["خطتي", "weakspots", "plan"],
+    ["المستحق", "weakspots", ""],
+    ["الصفحات", "reviewed", ""],
+    ["الجلسات", "weakspots", "sessions"],
   ] as const;
-  for (const [label, tab, sessions] of views) {
+  for (const [label, tab, view] of views) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.textContent = label;
-    btn.className = currentIndexTab === tab && showSessions === sessions ? "filter-pill active" : "filter-pill";
+    btn.className = currentIndexTab === tab && reviewView === view ? "filter-pill active" : "filter-pill";
     btn.addEventListener("click", () => {
       currentIndexTab = tab;
-      showSessions = sessions;
+      reviewView = view;
       renderIndexList();
     });
     bar.append(btn);
