@@ -25,3 +25,6 @@
 .focus-caption span { white-space: nowrap; }
 .focus-caption span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .focus-caption span:last-child { flex-shrink: 0; }
+
+/* مايك التركيز لا يظهر إطلاقاً خارج وضع الإخفاء (كان يقفز لليسار أثناء تلاشيه) */
+.app-shell:not(.bars-hidden) .focus-float-bar { display: none; }

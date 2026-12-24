@@ -12,3 +12,11 @@
 #modal-index:not(.as-review) .tab-btn[data-tab="weakspots"] { display: none; }
 #modal-index:not(.as-review) :has(> #tabs-indicator) { grid-template-columns: repeat(2, 1fr); }
 #modal-index:not(.as-review) #tabs-indicator { width: 50%; }
+
+/* البسملة أصغر من اسم السورة، بلا خطوط جانبية */
+#mushaf-stage .basmala-line { font-size: calc(var(--mushaf-font-size) * 0.82); line-height: 1.5; margin: 0 0 6px; padding: 0 10px; }
+#mushaf-stage .basmala-line::before, #mushaf-stage .basmala-line::after { content: none; }
+#mushaf-stage .surah-banner { font-size: calc(var(--mushaf-font-size) * 1.08); margin-bottom: 0; }
+
+/* كلمة الخطأ: لون أحمر فقط دون خلفية أو خط سفلي */
+#mushaf-stage .word-token.mistake-word { background: transparent; box-shadow: none; border: 0; text-decoration: none; color: var(--mistake-border); }
