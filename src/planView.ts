@@ -1,15 +1,16 @@
-import { buildDay, mark, pools, undo, type Item, type Plan, type PlanConfig } from "./plan";
+import { ITEM_MINUTES, syncMistakes, buildDay, mark, pools, undo, type Item, type Plan, type PlanConfig } from "./plan";
 
 export const PLAN_KEY = "mushaf-plan";
-const DEFAULTS: PlanConfig = { recentFrom: 221, recentTo: 241, oldFrom: 1, oldTo: 201, newAmount: 0.5, recentPerDay: 3, restorePerDay: 1, oldCycle: 30 };
+const DEFAULTS: PlanConfig = { recentFrom: 221, recentTo: 241, oldFrom: 1, oldTo: 201, newAmount: 0.5, recentPerDay: 3, restorePerDay: 1, oldCycle: 30, minutes: 45 };
 const FIELDS: [keyof PlanConfig, string][] = [
+  ["minutes", "دقائق الورد اليومي"],
   ["recentFrom", "أول صفحة في حفظك الحديث"], ["recentTo", "آخر صفحة أتممت حفظها"],
   ["oldFrom", "القديم المنسي من صفحة"], ["oldTo", "إلى صفحة"],
   ["newAmount", "الجديد يومياً (صفحة: 0.5 أو 1)"], ["recentPerDay", "مراجعة القريب (صفحات يومياً)"],
-  ["restorePerDay", "استرجاع المنسي (صفحات يومياً)"], ["oldCycle", "مراجعة كل القديم مرة خلال (يوماً)"],
+  ["restorePerDay", "استرجاع المنسي (صفحات يومياً)"], ["oldCycle", "مراجعة كل المحفوظ الثابت خلال (يوماً)"],
 ];
-const NAMES = { new: "حفظ جديد", recent: "مراجعة القريب", restore: "استرجاع المنسي", old: "تثبيت القديم" } as const;
-const MINUTES = { new: 20, recent: 3, restore: 10, old: 3 } as const; // تقدير لكل بند
+export { ITEM_MINUTES };
+export const KIND_NAMES = { new: "حفظ جديد", recent: "مراجعة القريب", restore: "استرجاع المنسي", old: "المحفوظ الثابت" } as const;
 
 interface Api { ar: (n: number) => string; surah: (page: number) => string; open: (page: number) => void }
 
@@ -23,7 +24,7 @@ function btn(cls: string, text: string, fn: () => void): HTMLElement {
   return b;
 }
 
-function load(): Plan | null {
+export function loadPlan(): Plan | null {
   try {
     const p = JSON.parse(localStorage.getItem(PLAN_KEY) ?? "null") as Plan | null;
     return p && p.config && p.pages && Array.isArray(p.items) ? p : null;
@@ -32,11 +33,21 @@ function load(): Plan | null {
   }
 }
 
+export const dayNumber = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+export function savePlan(p: Plan): void {
+  try { localStorage.setItem(PLAN_KEY, JSON.stringify(p)); } catch { /* التخزين ممتلئ */ }
+}
+
+export function syncPlan(spots: { page: number; lastAt: number }[]): void {
+  const plan = loadPlan();
+  if (plan && syncMistakes(plan, spots)) savePlan(plan);
+}
+
 export function renderPlan(list: HTMLElement, api: Api): void {
-  const plan = load();
-  const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+  const plan = loadPlan();
+  const today = dayNumber();
   const save = (p: Plan) => {
-    try { localStorage.setItem(PLAN_KEY, JSON.stringify(p)); } catch { /* التخزين ممتلئ */ }
+    savePlan(p);
     renderKeepingSwitch();
   };
   const renderKeepingSwitch = () => {
@@ -53,7 +64,7 @@ export function renderPlan(list: HTMLElement, api: Api): void {
       input.type = "number";
       input.step = key === "newAmount" ? "0.5" : "1";
       input.min = key.endsWith("PerDay") || key === "newAmount" ? "0" : key === "oldCycle" ? "7" : "1";
-      input.max = key.endsWith("PerDay") ? "20" : key === "newAmount" ? "2" : key === "oldCycle" ? "90" : "604";
+      input.max = key === "minutes" ? "180" : key.endsWith("PerDay") ? "20" : key === "newAmount" ? "2" : key === "oldCycle" ? "90" : "604";
       input.value = String((current?.config ?? DEFAULTS)[key]);
       row.append(input);
       box.append(row);
@@ -78,7 +89,7 @@ export function renderPlan(list: HTMLElement, api: Api): void {
   if (plan.day !== today) buildDay(plan, today);
 
   const { recent, graduated, restored, forgotten } = pools(plan);
-  const minutes = plan.items.filter((i) => !i.state).reduce((sum, i) => sum + MINUTES[i.kind], 0);
+  const minutes = plan.items.filter((i) => !i.state).reduce((sum, i) => sum + ITEM_MINUTES[i.kind], 0);
   const done = plan.items.filter((i) => i.state).length;
   const nodes: HTMLElement[] = [el("strong", "", `ورد اليوم: ${api.ar(done)} من ${api.ar(plan.items.length)} · المتبقي نحو ${api.ar(minutes)} دقيقة`)];
 
@@ -98,12 +109,12 @@ export function renderPlan(list: HTMLElement, api: Api): void {
   };
   for (const kind of ["new", "recent", "restore", "old"] as const) {
     const items = plan.items.filter((i) => i.kind === kind);
-    if (items.length) nodes.push(el("h3", "", NAMES[kind]), ...items.map(row));
+    if (items.length) nodes.push(el("h3", "", KIND_NAMES[kind]), ...items.map(row));
   }
   const c = plan.config;
   const days = (n: number, per: number) => (per > 0 ? api.ar(Math.ceil(n / per)) : "—");
   nodes.push(
-    el("p", "plan-note", `دورة القريب كل ${days(recent.length, c.recentPerDay)} أيام · تثبيت القديم كل ${api.ar(c.oldCycle)} يوماً`),
+    el("p", "plan-note", `دورة القريب كل ${days(recent.length, c.recentPerDay)} أيام · المحفوظ الثابت كل ${api.ar(c.oldCycle)} يوماً`),
     el("p", "plan-note", `استُرجع ${api.ar(restored.length)} من ${api.ar(restored.length + forgotten.length)} صفحة · المتبقي نحو ${days(forgotten.length, c.restorePerDay)} يوماً`),
     btn("filter-pill", "تعديل الأقسام والمقادير", () => { list.querySelector(".plan-form")?.remove(); list.append(settings(plan)); }),
   );

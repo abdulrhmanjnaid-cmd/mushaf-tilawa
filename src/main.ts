@@ -1,4 +1,7 @@
-import { PLAN_KEY, renderPlan } from "./planView";
+import { downloadAudio, khatmaCard } from "./extras";
+import { initToday } from "./today";
+import { renderMap, summaryText } from "./mapView";
+import { PLAN_KEY, renderPlan, syncPlan } from "./planView";
 import { renderSessions, saveSession } from "./reviewScreen";
 import "@fontsource/amiri-quran/arabic-400.css";
 import "@fontsource/cairo/arabic-400.css";
@@ -566,8 +569,11 @@ function setDownloadProgress(visible: boolean, label = "", fraction = 0): void {
   const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
   elDownloadBanner.classList.remove("hidden");
   elDownloadLabel.textContent = label;
-  elDownloadPct.textContent = `${pct}%`;
-  elDownloadFill.style.width = `${pct}%`;
+  // مرحلة لا تُبلغ عن نسبة: شريط نابض بدل «0%» الجامدة
+  const waiting = pct === 0;
+  elDownloadPct.textContent = waiting ? "" : `${pct}%`;
+  elDownloadFill.style.width = waiting ? "100%" : `${pct}%`;
+  elDownloadFill.classList.toggle("is-waiting", waiting);
 }
 
 type StatusChipState = "idle" | "loading" | "listening" | "locked" | "warn" | "error";
@@ -3218,6 +3224,27 @@ function presentSmartTestSpot(index: number): void {
   if (wasListening) {
     void startListeningSession();
   }
+
+  // قد تُمحى بداية الآية أثناء استقرار الشاشة: نعيد كشفها ونعرضها نصاً لبضع ثوانٍ
+  window.setTimeout(() => {
+    if (smartTest?.spots[smartTest.currentIndex] !== spot) return;
+    for (const k of spot.promptWordKeys) revealedKeys.add(k);
+    renderWordStates();
+    const words = spot.promptWordKeys
+      .map((k) => elMushafContent.querySelector(`.word-token[data-key="${k}"]`)?.textContent ?? "")
+      .join(" ")
+      .trim();
+    if (!words) return;
+    document.querySelector(".test-prompt")?.remove();
+    const card = Object.assign(document.createElement("div"), { className: "test-prompt" });
+    card.append(
+      Object.assign(document.createElement("small"), { textContent: "أكمل من" }),
+      Object.assign(document.createElement("span"), { textContent: words })
+    );
+    card.addEventListener("click", () => card.remove());
+    elAppShell.append(card);
+    window.setTimeout(() => card.remove(), 6000);
+  }, 450);
 }
 
 let finishActiveTestCallback: (() => void) | null = null;
@@ -3639,7 +3666,7 @@ function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void
   reviewView = "plan";
   elModalIndex.classList.toggle("as-review", asReview);
   const heading = elModalIndex.querySelector("h2, h3");
-  if (heading) heading.textContent = asReview ? "مراجعتي" : "فهرس المصحف";
+  if (heading) heading.textContent = asReview ? "حفظي" : "فهرس المصحف";
   updateTabIndicator(tab);
   updateWeakBadges();
   renderIndexList();
@@ -3649,6 +3676,29 @@ function openIndexOnTab(tab: "surahs" | "juzs" | "reviewed" | "weakspots"): void
 function renderSearchResults(rawQuery: string): void {
   const normQuery = normalizeArabicForSearch(rawQuery);
   elIndexList.innerHTML = "";
+
+  const digits = rawQuery.trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  const pageQuery = /^\d{1,3}$/.test(digits) ? Number(digits) : 0;
+  const hit = (label: string, page: number) => {
+    const row = Object.assign(document.createElement("button"), { type: "button", className: "index-row", textContent: label });
+    row.addEventListener("click", () => {
+      closeModal(elModalIndex);
+      void navigateToPage(page);
+    });
+    return row;
+  };
+  if (pageQuery >= 1 && pageQuery <= 604) {
+    elIndexTabsRow.classList.add("hidden");
+    elIndexList.append(hit(`اذهب إلى صفحة ${toArabicDigits(pageQuery)}`, pageQuery));
+    return;
+  }
+  const surahHits =
+    normQuery.length < 2
+      ? []
+      : (repo?.surahs ?? [])
+          .filter((s) => normalizeArabicForSearch(s.name).replace("سوره ", "").replace("سورة ", "").includes(normQuery))
+          .slice(0, 5)
+          .map((s) => hit(`${s.name} · ص ${toArabicDigits(s.startPage)}`, s.startPage));
 
   if (normQuery.length < 2) {
     elIndexTabsRow.classList.remove("hidden");
@@ -3666,10 +3716,14 @@ function renderSearchResults(rawQuery: string): void {
   }
 
   if (matches.length === 0) {
-    elIndexList.innerHTML =
-      '<div class="empty-index">لم يُعثر على آيات مطابقة. جرّب كتابة كلمتين من الآية بدون تشكيل.</div>';
+    if (!surahHits.length) {
+      elIndexList.innerHTML =
+        '<div class="empty-index">لم يُعثر على نتائج. جرّب اسم سورة، أو رقم صفحة، أو كلمتين من الآية.</div>';
+    }
+    elIndexList.prepend(...surahHits);
     return;
   }
+  queueMicrotask(() => elIndexList.prepend(...surahHits));
 
   const MAX_SHOW = 40;
   const countBar = document.createElement("div");
@@ -3696,7 +3750,8 @@ function renderSearchResults(rawQuery: string): void {
   }
 }
 
-let reviewView: "plan" | "sessions" | "" = "plan";
+let showToday: (() => void) | undefined;
+let reviewView: "plan" | "map" | "sessions" | "" = "plan";
 
 // تبويب «مراجعتي» يجمع المستحق والصفحات والجلسات في مكان واحد
 function renderIndexList(): void {
@@ -3706,7 +3761,10 @@ function renderIndexList(): void {
     return;
   }
   document.querySelector('.tab-btn[data-tab="weakspots"]')?.classList.add("active");
-  if (reviewView === "plan") {
+  syncPlan(Object.values(progress.weakSpots));
+  if (reviewView === "map") {
+    renderMap(elIndexList, toArabicDigits, (page) => { closeModal(elModalIndex); void navigateToPage(page); });
+  } else if (reviewView === "plan") {
     renderPlan(elIndexList, {
       ar: toArabicDigits,
       surah: (page) => [...(repo?.surahs ?? [])].reverse().find((s) => s.startPage <= page)?.name ?? "",
@@ -3719,6 +3777,7 @@ function renderIndexList(): void {
   bar.className = "review-switch";
   const views = [
     ["خطتي", "weakspots", "plan"],
+    ["الخريطة", "weakspots", "map"],
     ["المستحق", "weakspots", ""],
     ["الصفحات", "reviewed", ""],
     ["الجلسات", "weakspots", "sessions"],
@@ -4404,7 +4463,10 @@ function bindEvents(): void {
   });
 
   // ===== الفهرس والبحث الفوري دون إنترنت =====
-  $<HTMLButtonElement>("btn-index").addEventListener("click", () => openIndexOnTab("weakspots"));
+  $<HTMLButtonElement>("btn-index").addEventListener("click", () => {
+    syncPlan(Object.values(progress.weakSpots));
+    showToday?.();
+  });
   $<HTMLButtonElement>("btn-page-meta").addEventListener("click", () =>
     openIndexOnTab(currentIndexTab === "juzs" ? "juzs" : "surahs")
   );
@@ -5183,3 +5245,89 @@ const syncCaption = () => {
 };
 new MutationObserver(syncCaption).observe(elMetaSurah.parentElement ?? elMetaSurah, { childList: true, characterData: true, subtree: true });
 syncCaption();
+
+const surahOfPage = (page: number) => [...(repo?.surahs ?? [])].reverse().find((s) => s.startPage <= page)?.name ?? "";
+const waitForData = () => {
+  if (!repo || !currentPage) return void setTimeout(waitForData, 200);
+  syncPlan(Object.values(progress.weakSpots));
+  showToday = initToday(elAppShell, {
+    ar: toArabicDigits,
+    surah: surahOfPage,
+    here: () => elMetaSurah.textContent ?? "",
+    khatma: () =>
+      khatmaCard(toArabicDigits, () => currentPage?.pageNumber ?? 1, (page) => {
+        (document.querySelector(".today-screen") as HTMLElement).hidden = true;
+        setAppMode("recite");
+        applyHideMode("none");
+        void navigateToPage(page);
+      }),
+    summary: () => summaryText(toArabicDigits),
+    start: async (page, hidden) => {
+      setAppMode("recite");
+      applyHideMode(hidden ? "all" : "none");
+      await navigateToPage(page);
+      if (hidden) await startListeningSession();
+    },
+    recite: async () => {
+      applyHideMode("all");
+      await startListeningSession();
+    },
+    stop: () => stopListening(true),
+    mistakes: (page, since) => Object.values(progress.weakSpots).filter((w) => w.page === page && w.lastAt >= since).length,
+    review: () => openIndexOnTab("weakspots"),
+  });
+};
+waitForData();
+
+// تجهيز المحرك في الخلفية إن كان منزّلاً مسبقاً (لا يُنزَّل شيء دون طلبك)
+const engineState = (text: string) => window.dispatchEvent(new CustomEvent("engine-state", { detail: text }));
+async function preloadEngine(): Promise<void> {
+  try {
+    const cached = await (await caches.open("tilawa-models")).keys();
+    if (!cached.length) {
+      engineState("يُنزَّل محرك التلاوة عند أول تسميع");
+      return;
+    }
+    engineState("يجري تجهيز محرك التلاوة…");
+    await tilawa.ensureLoaded(undefined, settings.modelTier);
+    engineState("محرك التلاوة جاهز ✓");
+  } catch {
+    engineState("تعذّر التجهيز المسبق، سيُعاد عند التسميع");
+  }
+}
+window.setTimeout(() => void preloadEngine(), 1200);
+
+// أول كلمة من كل سطر تبقى ظاهرة أثناء الإخفاء (للتلقين)
+const FIRST_WORDS_KEY = "mushaf-first-words";
+const firstWordsToggle = document.getElementById("toggle-first-words") as HTMLInputElement | null;
+if (firstWordsToggle) {
+  firstWordsToggle.checked = localStorage.getItem(FIRST_WORDS_KEY) === "1";
+  elAppShell.classList.toggle("first-words", firstWordsToggle.checked);
+  firstWordsToggle.addEventListener("change", () => {
+    localStorage.setItem(FIRST_WORDS_KEY, firstWordsToggle.checked ? "1" : "0");
+    elAppShell.classList.toggle("first-words", firstWordsToggle.checked);
+  });
+}
+
+// حفظ تلاوة السورة المعروضة بصوت القارئ المختار
+const audioButton = document.getElementById("btn-audio-download") as HTMLButtonElement | null;
+const audioStatus = document.getElementById("audio-download-status");
+audioButton?.addEventListener("click", async () => {
+  const surah = currentPage?.surahs[currentPage.surahs.length - 1];
+  if (!repo || !surah || !audioStatus) return;
+  const urls: string[] = [];
+  for (let a = 1; repo.ayahToPage.has(`${surah.number}:${a}`); a++) {
+    urls.push(buildEveryAyahUrl(settings.reciter, surah.number, a));
+  }
+  audioButton.disabled = true;
+  try {
+    await downloadAudio(urls, (done) => {
+      audioStatus.textContent = `${surah.name}: ${toArabicDigits(done)} من ${toArabicDigits(urls.length)}`;
+    });
+    audioStatus.textContent = `${surah.name}: محفوظة للاستماع دون إنترنت ✓`;
+  } catch {
+    audioStatus.textContent = "تعذّر الحفظ: تحقّق من الإنترنت ومساحة الجهاز، أو قد لا يسمح مصدر الصوت بالحفظ.";
+  } finally {
+    audioButton.disabled = false;
+  }
+});

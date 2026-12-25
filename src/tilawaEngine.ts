@@ -80,6 +80,9 @@ export class TilawaController {
   private loadingPromise: Promise<Tilawa> | null = null;
   private loadingTier: ModelTier | null = null;
   private loadAbort: AbortController | null = null;
+  // من ينضم إلى تحميل جارٍ (تجهيز مسبق) يتلقى تقدّمه أيضاً
+  private progressListeners = new Set<(p: LoadProgress) => void>();
+  private lastProgress: LoadProgress | null = null;
   private session: TilawaSession | null = null;
   private mic: Microphone | null = null;
   private unsubscribe: (() => void) | null = null;
@@ -140,7 +143,13 @@ export class TilawaController {
     if (this.tilawa && this.loadedTier === tier) return this.tilawa;
 
     if (this.loadingPromise) {
-      if (this.loadingTier === tier) return this.loadingPromise;
+      if (this.loadingTier === tier) {
+        if (onProgress) {
+          this.progressListeners.add(onProgress);
+          if (this.lastProgress) onProgress(this.lastProgress);
+        }
+        return this.loadingPromise;
+      }
       // Abort previous in-flight load for a different tier
       this.loadAbort?.abort();
       try {
@@ -157,6 +166,8 @@ export class TilawaController {
     const controller = new AbortController();
     this.loadAbort = controller;
     this.loadingTier = tier;
+    this.lastProgress = null;
+    this.progressListeners = new Set(onProgress ? [onProgress] : []);
 
     // Force WASM backend to avoid WebGPU JSEP kernel crashes across desktop/mobile GPUs
     const promise = createTilawa({
@@ -164,7 +175,10 @@ export class TilawaController {
       providers: ["wasm"],
       // ملفات التشغيل من داخل التطبيق (مخزّنة دون إنترنت) بدل tilawa.dev
       wasmPaths: import.meta.env.PROD ? new URL("./ort/1.30.0/", document.baseURI).href : undefined,
-      onProgress,
+      onProgress: (p) => {
+        this.lastProgress = p;
+        this.progressListeners.forEach((listener) => listener(p));
+      },
       signal: controller.signal,
     })
       .then((instance) => {
@@ -178,6 +192,7 @@ export class TilawaController {
         if (this.loadingPromise === promise) {
           this.loadingPromise = null;
           this.loadingTier = null;
+          this.progressListeners.clear();
         }
         if (this.loadAbort === controller) {
           this.loadAbort = null;
