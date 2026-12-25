@@ -1,0 +1,38 @@
+.today-screen { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; direction: rtl; color: inherit;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: radial-gradient(circle at 85% 6%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 42%),
+    radial-gradient(circle at 6% 55%, color-mix(in srgb, var(--gold) 26%, transparent), transparent 40%), var(--bg-surface); }
+.today-screen[hidden], .task-bar[hidden] { display: none; }
+.today-screen progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.today-card { -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); }
+.today-task { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 10px; min-height: 66px; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: start; }
+.today-task:last-child { border-bottom: 0; }
+.today-task span { display: flex; flex-direction: column; }
+.today-task.is-done { opacity: 0.5; }
+.today-go { flex-shrink: 0; min-height: 56px; font-size: 18px; }
+.task-bar { position: fixed; inset-inline: 10px; top: calc(env(safe-area-inset-top, 0px) + 72px); z-index: 30; direction: rtl; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 22px;
+  border: 1px solid var(--glass-edge); background: color-mix(in srgb, var(--bg-surface) 82%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 10px 26px var(--glass-drop); }
+.task-bar span { flex: 1; font-size: 13px; font-weight: 700; }
+.task-bar button { min-height: 40px; }
+.today-screen .review-body { flex: 1; overflow-y: auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+.today-screen .review-body > * { flex-shrink: 0; margin: 0; }
+.today-screen h1 { font-size: 32px; }
+.review-card { border: 1px solid var(--glass-edge); border-radius: 26px; padding: 4px 16px; background: var(--glass-tint); box-shadow: inset 0 1px 0.5px var(--glass-edge), 0 8px 22px var(--glass-drop); }
+.review-start { min-height: 52px; border: 0; border-radius: 26px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; padding: 0 20px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.4), 0 8px 20px var(--glass-drop); }
+.review-tabs { display: flex; gap: 4px; margin: 8px 14px; padding: 6px; border-radius: 30px; border: 1px solid var(--glass-edge); background: var(--glass-tint); box-shadow: inset 0 1px 0.5px var(--glass-edge), 0 8px 22px var(--glass-drop); }
+.review-tabs button { flex: 1; min-height: 46px; border: 0; border-radius: 23px; background: transparent; color: inherit; font: inherit; font-weight: 700; }
+.review-tabs button.is-active { background: var(--accent); color: #fff; }
+.today-screen .review-body > button:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 46px; }
+.engine-state { text-align: center; opacity: 0.7; min-height: 18px; }
+.is-waiting { animation: waitPulse 1.1s ease-in-out infinite; }
+@keyframes waitPulse { 50% { opacity: 0.3; } }
+.test-prompt { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 130px); inset-inline: 24px; z-index: 28; direction: rtl; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 16px; border-radius: 22px;
+  border: 1px solid var(--glass-edge); background: color-mix(in srgb, var(--bg-surface) 90%, transparent); box-shadow: 0 12px 30px var(--glass-drop); }
+.test-prompt small { opacity: 0.7; }
+.test-prompt span { font-family: "Amiri Quran", serif; font-size: 26px; color: var(--accent); text-align: center; }
+.app-shell.first-words #mushaf-stage .mushaf-line > :nth-child(1 of .word-token).hidden-word { color: var(--gold); -webkit-text-fill-color: var(--gold); opacity: 1; background: none; }
+.app-shell.first-words #mushaf-stage .mushaf-line > :nth-child(1 of .word-token).hidden-word::after { display: none; }
+.khatma-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
+.khatma-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.khatma-actions button { min-height: 44px; }
+.modal-sheet .jump-inline { display: none; }

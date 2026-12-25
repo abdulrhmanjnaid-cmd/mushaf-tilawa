@@ -13,3 +13,9 @@
 .plan-form { display: flex; flex-direction: column; gap: 8px; }
 .plan-form label { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 14px; }
 .plan-form input { width: 84px; min-height: 40px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-surface); color: inherit; text-align: center; font: inherit; }
+.page-map { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; flex-shrink: 0; }
+.map-cell { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: inherit; font: inherit; font-size: 12px; }
+.map-cell.is-good { background: var(--accent); border-color: var(--accent); color: #fff; }
+.map-cell.is-weak { background: color-mix(in srgb, var(--mistake-border) 22%, transparent); border: 2px solid var(--mistake-border); }
+.map-cell.is-forgotten { border-style: dashed; border-color: var(--gold); opacity: 0.75; }
+.review-switch button { min-width: 0; padding-inline: 4px; white-space: nowrap; }
