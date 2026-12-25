@@ -35,6 +35,11 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   // نموذج التلاوة وWASM يديرهما محرك Tilawa بنفسه
+  // تلاوات حفظها المستخدم تُقدَّم من الجهاز
+  if (url.hostname === "everyayah.com") {
+    event.respondWith(caches.match(req.url, { cacheName: "mushaf-audio" }).then((hit) => hit || fetch(req)));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
 
   // استراتيجية Network-First لصفحة التنقل الرئيسية لضمان التقاط التحديثات فور النشر
